@@ -117,8 +117,8 @@ Younger Futhark, long-branch forms: digits for `0y` literals only. Nine of these
 1. Write SPEC.md and DECISIONS.md first and commit them before any implementation.
 2. Build in this order: lexer, parser, formatter, type checker, interpreter, standard library and I/O, REPL, examples, docs. Commit after each stage with its tests passing.
 3. Never weaken, delete, skip or `#[ignore]` a test to make it pass. No `todo!()`, `unimplemented!()` or stubbed features in the final tree.
-4. Do not relitigate sections 2 and 3. If one of them cannot be implemented as written, record why under "Blocked" in DECISIONS.md and stop.
-5. Work only inside this repository. Local commits only. Do not push, create remotes, publish to crates.io, or contact any service other than the crate registry.
+4. Sections 2 and 3 are not reopened without a reason. A decision in them may be changed when it makes sense to do so (amendment 2 in section 10): the change is recorded in section 10 with its reason before any code follows it, and the section it changes is edited to match. If a decision cannot be implemented as written and no change makes sense, record why under "Blocked" in DECISIONS.md and stop.
+5. Work only inside this repository. Its home is `https://github.com/StressTestor/Erilaz`: push every commit there (amendment 1 in section 10). Do not publish to crates.io, and do not contact any service other than the crate registry and that remote.
 6. Do not claim completion from memory. Run the verify script and record its output.
 
 ## 8. Out of scope for v0
@@ -139,3 +139,14 @@ All of the following hold on a clean checkout, and `scripts/verify.sh` proves ea
 8. No `unsafe`, `todo!` or `unimplemented!` anywhere in the tree, and every crate forbids unsafe code.
 9. SPEC.md matches the implementation: the keyword table in the spec is generated from, or tested against, the table in the code.
 10. PROGRESS.md lists each item above with the command that proves it.
+
+## 10. Amendments
+
+The owner wrote this brief and may change it. On 2026-12-19 the owner said of its rules, in these words: "those rules can change if it makes sense to do so. obviously you can push to the repo". Each change made since is listed here with the section it changes, what that section said before, and the reason. The sections above are edited to match, so the brief reads as it holds now and this list is the record of what it said.
+
+A change to this brief is made only where it makes sense for the language, never to make a test pass or a stage easier. Section 7.3 is not open to amendment by the builder: no test is weakened, deleted, skipped or ignored under this section.
+
+| # | Date | Section | Before | Now | Reason |
+|---|---|---|---|---|---|
+| 1 | 2026-12-19 | 7.5 | "Local commits only. Do not push, create remotes, publish to crates.io, or contact any service other than the crate registry." | Every commit is pushed to `https://github.com/StressTestor/Erilaz`. | The owner made that repository the home of the source on 2026-12-19 and confirmed it: "obviously you can push to the repo". A stage that exists in one working tree only can be lost with it. |
+| 2 | 2026-12-19 | 7.4 | "Do not relitigate sections 2 and 3. If one of them cannot be implemented as written, record why under \"Blocked\" in DECISIONS.md and stop." | Sections 2 and 3 may be changed when it makes sense, each change recorded here first. | The owner: "those rules can change if it makes sense to do so". The record keeps a change from being made silently, and keeps what the owner wrote apart from what the builder changed. |

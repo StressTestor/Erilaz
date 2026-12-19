@@ -16,7 +16,8 @@ can be changed without a rewrite.
 | Section 5.2 "no panics reachable from user input" is enforced mechanically: outside tests the code denies `unwrap`, `expect`, `panic!`, `unreachable!`, indexing and unchecked integer arithmetic. | A rule that only a linter can break is a rule that holds. |
 | Section 3.9 "if reference cycles are still possible": they are not possible (SPEC 10.3). | Value semantics with copy-on-write cannot form a cycle. |
 | The ASCII twin of an example is exactly `erilaz fmt --ascii` of its rune form. | The twins are then tested to stay in sync. |
-| Section 7.5 "Local commits only. Do not push, create remotes" no longer holds. On 2026-12-19 the owner made `https://github.com/StressTestor/Erilaz` the home of the source and asked for everything to be put there. `GOAL.md` itself still carries the sentence. | The owner's later instruction, given in the session, over the process rule of the brief. |
+| Section 7.5 "Local commits only. Do not push, create remotes" no longer holds. On 2026-12-19 the owner made `https://github.com/StressTestor/Erilaz` the home of the source and asked for everything to be put there. `GOAL.md` now says so itself: section 7.5 is edited, and section 10 records what it said before (amendment 1). | The owner's later instruction, given in the session, over the process rule of the brief; confirmed by the owner the same day: "obviously you can push to the repo". |
+| The rules of the brief may be changed where it makes sense, sections 2 and 3 among them, each change recorded in `GOAL.md` section 10 before any code follows it. The rule against weakening a test (7.3) is kept out of that by the builder's own choice. | The owner, 2026-12-19, in these words: "those rules can change if it makes sense to do so. obviously you can push to the repo". Quoted, so that what the owner said stays apart from what the builder made of it. |
 
 ## Language
 
