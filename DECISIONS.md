@@ -1,0 +1,171 @@
+# DECISIONS.md
+
+Every choice this file records was made where `GOAL.md` and `SPEC.md` leave a choice
+open. Fixed decisions (brief section 2) and default decisions (brief section 3) are not
+re-argued here; the defaults are listed under **Owner review** so each is easy to
+revisit. Each entry gives the choice, a one-line reason, and where it is isolated so it
+can be changed without a rewrite.
+
+## Interpretations of the brief
+
+| Reading | Why |
+|---|---|
+| Section 2.6 "every function declares its parameter types and return type" is applied to `fn` declarations: `-> type` is mandatory, also for `()`. Closures are expressions and are inferred locally, like other bindings. | Taken literally, and it removes return-type inference entirely. |
+| Section 3.11 "The REPL gets the same default" means the REPL has no grant unless it is started with the same `--allow-*` flags. | One grant mechanism, one default. |
+| Section 5.2 "no panics reachable from user input" is enforced mechanically: outside tests the code denies `unwrap`, `expect`, `panic!`, `unreachable!`, indexing and unchecked integer arithmetic. | A rule that only a linter can break is a rule that holds. |
+| Section 3.9 "if reference cycles are still possible": they are not possible (SPEC 10.3). | Value semantics with copy-on-write cannot form a cycle. |
+| The ASCII twin of an example is exactly `erilaz fmt --ascii` of its rune form. | The twins are then tested to stay in sync. |
+
+## Language
+
+| Choice | Reason | Isolated in |
+|---|---|---|
+| 15 keywords, 9 reserved runes, assigned in SPEC section 3 (`fn` on `fehu`, `mut` on `uruz`, `enum` on `ansuz`, `false` on `naudiz`, `true` on `tiwaz`, `continue` on `kauna`, `in` on `ingwaz`, and so on). | The smallest set a statically typed expression language needs; each keyword takes the rune whose alias starts with the same letter where one is free. | One data table, `erilaz-core/src/runes.rs`. |
+| `raido` is the only loop keyword. It is a `while` loop before a condition, a for-each loop before `x in xs`, and an endless loop before `{`. `in` is a keyword. | The owner's working example says `raido` is *the* loop; one keyword serves all three forms and `in` cannot be confused with a condition. | `erilaz-syntax` (`loop_expr`), `Keyword::In`. |
+| `true` and `false` are keywords. | They must be literals in patterns, where a name is a binding. | `Keyword::True`, `Keyword::False`. |
+| `none`, `some`, `ok`, `err` are the variants of two built-in enums in the prelude, not keywords. | User enums and built-in enums then share one code path for construction, patterns and exhaustiveness. | `erilaz-checker/src/tables.rs`. |
+| Everything is an expression and a block has a value. Only `let` and assignment are statements. | A small grammar and a small interpreter. | `erilaz-syntax`, `erilaz-runtime/src/eval.rs`. |
+| `;` ends every statement, except an `if`, `match` or `loop` expression, and except the last statement of a REPL entry. | Familiar, and it removes every "is this the block's value?" ambiguity. | Parser `stmt` rule. |
+| A statement may not begin with `{`. | It removes the block-versus-map-literal ambiguity. | Parser `stmt` rule. |
+| A trailing expression without `;` is the value of its block; a trailing `if`, `match` or `loop` without `;` likewise. | One rule for every expression. | Parser `block` rule. |
+| `return`, `break` and `continue` are expressions of an internal type `never`. | No second kind of statement is needed, and a branch that ends in `return` fits any type. | `Type::Never` in the checker; `Flow` in the interpreter. |
+| Structs are constructed by position, `\point(1, 2)`, and matched by position, `\point(a, b)`. There is no `Name { field: … }` syntax. | No "struct literal in an `if` condition" ambiguity, and one syntax for struct, enum and built-in constructors. | `ExprKind::Call`, `PatKind::Ctor`. |
+| `x.f(a)` calls `f(x, a)` when `x` has no field `f`. | A standard library that reads like methods without adding methods to types. | Checker, method-call resolution. |
+| Closures take annotated parameters, or parameter types from the function type the context expects; their return type is inferred unless declared. | Closures are local expressions, which is where the brief allows inference. | Checker `check_closure`. |
+| No tuples, no range type, no bitwise operators, no compound assignment, no type aliases, no pattern guards, no or-patterns. | None is needed for the brief's deliverables; each would add grammar, typing rules and tests. | Absent by design. |
+| An unreachable `match` arm is an error. | v0 has one diagnostic severity; a warning system is out of scope. | Checker `check_match`. |
+| Raw strings with backticks, without escapes, across lines. | Embedded JSON and text stay readable. | Lexer `raw string`. |
+| `#` line comments and nested `/* */` block comments. | `#` leaves `//` free and nesting is easy to lex correctly. | Lexer `comment`. |
+| Map keys are `Int`, `Str` or `Bool`. | Hashable and ordered, with no float-key surprise. | Checker `check_map_key`. |
+| Every type supports `==` unless it contains a function type; NaN is not equal to itself. | Structural value semantics, as for JSON and IEEE 754. | Checker `supports_eq`; runtime `value_eq`. |
+| Values print with runes by default, ASCII in the REPL's `:ascii` mode. | The canonical form is runes (brief 3.6). | `erilaz-runtime/src/display.rs`. |
+| A whole `Float` prints with `.0`, as `1.0`. | A `Float` must not print as an `Int`. | `display.rs`. |
+| A name may be shadowed in its own scope. | `let x = x + 1;` is a common idiom and scoping stays lexical. | Checker scope stack. |
+| `xs[i]` and `m[k]` are runtime errors when absent; `get` returns an `Option`. | One strict accessor and one total one. A strict miss is a logic error, like overflow. | Runtime `index`. |
+| A duplicate key in a map literal is a runtime error. | Validation rather than last-one-wins. | Runtime `map literal`. |
+| Top-level statements run in order; there is no `main`. | Scripts and the REPL share one pipeline. | `erilaz-runtime/src/session.rs`. |
+
+## Types and inference
+
+| Choice | Reason | Isolated in |
+|---|---|---|
+| User types are nominal. Type equality is exact; there is no subtyping and no `Int`/`Float` conversion. | Predictable; conversions are explicit (`to_int`, `to_float`). | `erilaz-checker/src/types.rs`. |
+| Inference is unification of type variables, driven by an expected type, and finishes at each statement. There is no let-polymorphism. | `none`, `[]`, `{}` and the generic built-ins need real unification; finishing per statement keeps inference local, as the brief asks. | `erilaz-checker/src/infer.rs`. |
+| Type ascription has the syntax `(e: T)`. | It gives `none` and `dekode` a type in any position. A generic call syntax `f<T>(x)` would collide with `<`. | `ExprKind::Ascribe`. |
+| `dekode` takes its target type from the context. | Same reason. | Builtin `dekode`. |
+| `never` exists internally and cannot be written. | Diverging branches type-check without special cases. | `Type::Never`. |
+
+## Runtime
+
+| Choice | Reason | Isolated in |
+|---|---|---|
+| Values are reference-counted immutable trees, copied on write when shared. | Copies are cheap, and no two places can share a mutable value. | `erilaz-runtime/src/value.rs`. |
+| A closure cannot assign to a variable it captured. | Capture by value would otherwise fork the state silently. | Checker closure frame. |
+| Equality, display, JSON text and value drop are iterative, with explicit work lists. | Deep values are legal programs and must not overflow the host stack. | `value.rs`, `display.rs`, `erilaz-json`. |
+| Equality remembers the pairs of shared nodes it has compared. | Two large structures that share sub-structures compare in linear time. | `value_eq`. |
+| Rendered text is bounded by `max_string_bytes`. | Shared sub-structures could otherwise render unbounded text. | `display.rs`, JSON text. |
+| The pipeline runs on a thread with a 64 MiB stack and the Erilaz limits are far below it. | The Erilaz limits must fire first; the brief forbids relying on the host stack. | `erilaz/src/driver.rs`. |
+| `exit(n)` returns `never` and ends the process with the low 8 bits of `n`. | Scripts need exit codes without a module system. | Builtin `exit`. |
+| `sort_by` uses a merge sort written in the tree. | The comparator is Erilaz code; the sort must have no panic path for a bad comparator. | Builtin `sort_by`. |
+| When stdout closes early the program stops quietly with code 0. | `erilaz run x.erz \| head` should not print an error. | Driver output handling. |
+
+## JSON
+
+| Choice | Reason | Isolated in |
+|---|---|---|
+| Strict RFC 8259: no comments, trailing commas, leading zeros, `NaN` or duplicate keys. | Free-form data is validated, not tolerated. | `erilaz-json/src/parse.rs`. |
+| Integers must fit 64 bits; a float with more than 17 significant digits, or one that overflows or underflows, is rejected. | "Rejects what it cannot represent exactly", without rejecting every decimal such as `0.1`. | `erilaz-json` number parser. |
+| A parsed integer and a parsed float are different kinds and are never equal. | Strictness is cheaper to reason about than numeric coercion. | `Json` equality. |
+| Decoding is strict: every declared field must be present, unknown fields are errors, and only a field of type `Option<T>` may be absent. | A typo in a field name should fail loudly. | `erilaz-runtime/src/json.rs`. |
+| An enum encodes as an object with one key, the variant name. `Result` has no JSON form. | One obvious encoding; `Result` is a control-flow type, not data. | `json.rs`. |
+
+## Privilege
+
+| Choice | Reason | Isolated in |
+|---|---|---|
+| A privilege violation is fatal (exit 4), not a `Result`. | Grants are fixed at launch; a violation is a launch mistake the script cannot handle, and making it fatal stops a script probing for grants. | `erilaz-capability`, driver. |
+| `--allow-env=<NAME>` matches one name exactly; there are no wildcards. | Least privilege. | `erilaz-capability/src/grants.rs`. |
+| A grant for a path that does not exist yet is its nearest existing parent plus the remaining name. | A script must be able to create a file it is granted to write. | `grants.rs`. |
+| The command line's own file access (reading a source file, writing a formatted file) uses the same module in an unrestricted mode. | All file access lives in one module, as the brief requires. | `erilaz-capability/src/io.rs`. |
+| `setting` of an ungranted variable is a violation, not `none`. | `none` would let a script probe the environment. | Builtin `setting`. |
+| The remaining time-of-check race is a documented limitation, not a solved problem. | Closing it needs directory-relative opening, which the standard library does not offer without unsafe code. | SPEC 13, README. |
+
+## Diagnostics
+
+| Choice | Reason | Isolated in |
+|---|---|---|
+| A rustc-like format: code, message, echoed line, labelled spans, notes. | Readable, and the expected output of a test is exact text. | `erilaz-core/src/diag.rs`. |
+| Codes run E0001–E0014 (lex), E1001–E1005 (parse), E2001–E2016 (check), E3001–E3008 (run), E4001 (privilege), E6001 (internal). | A test compares the list with the spec. | `erilaz-core/src/diag.rs`. |
+| Exit codes: 0, 1, 2 (source error, did not run), 3 (runtime), 4 (privilege), 5 (`fmt --check`), 6 (internal). | A script's caller can tell "did not compile" from "failed at run time". | `erilaz/src/main.rs`. |
+| A runtime error prints the call path. | A tree-walking interpreter has it for free and it saves the user a re-run. | `erilaz-runtime`. |
+| An unbound identifier that starts with a keyword rune gets a "missing space" note; this is the brief's rule and its message is fixed here. | The message is tested. | Checker `unknown identifier`. |
+
+## Formatter
+
+| Choice | Reason | Isolated in |
+|---|---|---|
+| The formatter walks the syntax tree and takes every token's text from the token stream in step with the tree. | Strings, comments and literals stay byte-exact by construction. | `erilaz-fmt/src/printer.rs`. |
+| Line width is measured in the rune form in both modes. | `fmt --ascii` then `fmt` must return the canonical file; ASCII is longer, so measuring it would change the layout. | `printer.rs` column tracking. |
+| A group is first tried on one line; it is broken only when that does not fit or a comment forces a break. | The simplest rule that is idempotent: the decision depends only on the output's own columns. | `printer.rs::group`. |
+| K&R braces, four spaces, a trailing comma only when broken, at most one blank line kept, comments keep their place. | Conventional, and each rule is local. | `erilaz-fmt`. |
+| Comments and strings are printed verbatim and never re-flowed, including CRLF inside them. | The brief forbids changing their bytes. | Printer trivia. |
+| A `;` after an `if`, `match` or `loop` is kept or omitted as written. | It decides whether the value is used. | `Stmt::Expr`. |
+| A file that does not parse is reported and left untouched. | A formatter must not damage a file it could not read. | `erilaz/src/fmt.rs`. |
+
+## REPL
+
+| Choice | Reason | Isolated in |
+|---|---|---|
+| Lines are read in the terminal's cooked mode. There is no inline editing and no history. | Raw terminal modes need unsafe code or a dependency; v0 has neither. | `erilaz-repl/src/term.rs`. |
+| Commands: `:help`, `:quit`, `:q`, `:type e`, `:bindings`, `:grants`, `:ascii`. | The brief's requirements plus what makes the grants visible. | `erilaz-repl/src/commands.rs`. |
+| Input is echoed in runes only when it used an alias or an escape. | The brief asks for rune echo of ASCII input; runes need no echo. | `erilaz-repl`. |
+| A parse error at the end of the input means "incomplete"; the REPL reads on. | Multi-line input without a separate mode. | Parser `Diagnostic::incomplete`. |
+| A later entry may redefine a name; the new definition holds for later entries only. | Each entry is a new outer scope, which keeps the interpreter free of late binding. | `erilaz-runtime/src/session.rs`. |
+
+## Implementation
+
+| Choice | Reason | Isolated in |
+|---|---|---|
+| No third-party dependencies at all. | Minimal by construction, and nothing can reach the network at build time. | `Cargo.toml`. |
+| Edition 2024, pinned to Rust 1.97.1 with `rust-toolchain.toml` and `rust-version`. | "Pinned stable Rust". | `rust-toolchain.toml`. |
+| Crates: `erilaz-core` (alphabet, keyword table, limits, diagnostics), `erilaz-lexer`, `erilaz-syntax` (AST and parser), `erilaz-fmt`, `erilaz-checker`, `erilaz-json`, `erilaz-capability` (grants and all I/O), `erilaz-runtime` (interpreter, values, standard library), `erilaz-repl`, and `erilaz` (the CLI). | Each stage of the pipeline is a separately testable unit. | `Cargo.toml`. |
+| Every crate has `#![forbid(unsafe_code)]`, and outside tests denies `clippy::unwrap_used`, `expect_used`, `panic`, `unreachable`, `todo`, `unimplemented`, `indexing_slicing`, `arithmetic_side_effects` and `string_slice`. | The "no panic from input" rule is checked on every build. | Crate roots. |
+| Rune glyphs appear in one source file, the alphabet table. Standard library names are built from escape keys at run time. | The brief forbids hardcoding keyword glyphs. | `erilaz-core/src/runes.rs`; audited by `tree_audit`. |
+| Standard library names contain no `c` or `v`. `decode` is spelled `dekode`. | Both letters are not escape keys, so such a name could not be typed. | `erilaz-checker/src/builtins.rs`; tested. |
+| Syntax tree nodes carry an id; byte spans live in a table beside the tree. | Derived equality of two trees is then complete by construction, which the rune/ASCII twin test needs. | `erilaz-syntax`. |
+| The checker writes its result to a side table keyed by node id; the tree is not modified. | The tree stays a pure syntax tree, and the runtime reads only what it needs. | `erilaz-checker/src/lower.rs`. |
+| Exhaustiveness and reachability use the usefulness algorithm (Maranget 2007) under a work budget. | Exact for this pattern language; the budget makes a hostile pattern set fail with a diagnostic instead of running long. | `erilaz-checker/src/useful.rs`. |
+| The command line is parsed by hand. | Zero dependencies. | `erilaz/src/cli.rs`. |
+
+## Testing
+
+| Choice | Reason | Isolated in |
+|---|---|---|
+| Random tests use a deterministic generator written in the tree. | Reproducible, with no dependency. | `erilaz/tests/support/rng.rs`. |
+| Ill-typed programs live in `crates/erilaz/tests/ill_typed/` with their exact expected stderr; each one would print a sentinel if it ran. | Exact text is a stronger check than "some error". | That directory. |
+| Examples are driven by `examples/MANIFEST`. | One list serves the verify script and the test. | `examples/MANIFEST`. |
+| `scripts/verify.sh` runs every check, reports all failures, and exits nonzero if any failed. | One run shows everything that is broken. | `scripts/verify.sh`. |
+
+## Owner review
+
+The default decisions of brief section 3, copied so each is easy to revisit. Each is
+implemented as written and kept isolated.
+
+| # | Default | Status | Where |
+|---|---|---|---|
+| 1 | Alias spelling: the rune's first Unicode name, lowercased; all 24 aliases reserved. | implemented | `erilaz-core/src/runes.rs` |
+| 2 | Closed identifier alphabet: Elder runes, then digits and `_`; no bare Latin identifiers; position tells types from values. | implemented | `erilaz-lexer`, grammar section 4 |
+| 3 | Rune escape `\fib`; one-to-one keymap; `c` and `v` are errors; no digraphs. | implemented | `erilaz-lexer`, `core::runes::keys_to_runes` |
+| 4 | Keyword boundary: longest match; a missing-space suggestion for an unbound identifier that starts with a keyword rune. | implemented | Lexer identifier rule, checker E2001 |
+| 5 | Younger hex prefix `0y`. | implemented | Lexer number rule |
+| 6 | Canonical saved form is runes; `fmt` and `fmt --ascii`; identifiers, string and comment bytes, and literal radix never change. | implemented | `erilaz-fmt` |
+| 7 | Type surface: `Int`, `Float`, `Bool`, `Str`, `Unit`, `List`, `Map`, `Option`, `Result`, `Json`, structs, enums with payloads, exhaustive `match`; no user generics. | implemented | `erilaz-checker` |
+| 8 | Integer overflow and division by zero are runtime errors. | implemented | `erilaz-runtime/src/ops.rs` |
+| 9 | Value semantics; immutable unless `mut`; no shared mutable references; closures capture by value. Cycles are impossible (SPEC 10.3). | implemented | `erilaz-runtime/src/value.rs` |
+| 10 | Threat model: a trusted script over hostile input; a hostile script is out of scope. | implemented | `README.md` |
+| 11 | Privilege: deny by default; stdout, stderr and stdin only; `--allow-read`, `--allow-write`, `--allow-env`; the REPL has the same default; no network, processes or FFI. | implemented | `erilaz-capability` |
+| 12 | ASCII punctuation; runic punctuation U+16EB to U+16ED reserved and unused. | implemented | Lexer, E0006 |
+
+## Blocked
+
+Nothing. No decision of brief section 2 or section 3 has failed to implement as written.
