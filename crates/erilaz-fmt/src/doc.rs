@@ -1587,6 +1587,44 @@ mod tests {
     }
 
     #[test]
+    fn a_piece_is_as_wide_as_its_characters_not_as_its_bytes() {
+        // three runes are three columns and nine bytes: a string, a comment or a `0y`
+        // literal is written from the source, and measured by what is seen of it
+        assert_eq!(Piece::new("\u{16a0}\u{16a2}\u{16a6}").cols, 3);
+        assert_eq!(Piece::comment("# \u{16a0}\u{16a2}").cols, 4);
+        // of a text over several lines, the last line
+        assert_eq!(Piece::new("ab\n\u{16a0}\u{16a2}").cols, 2);
+        let doc = Doc::concat(vec![
+            Doc::text("x"),
+            Doc::group(vec![Doc::line(), Doc::text("\"\u{16a0}\u{16a2}\u{16a6}\"")]),
+        ]);
+        // `x "…"` with three runes in the string is seven columns
+        assert_eq!(at(&doc, 7), "x \"\u{16a0}\u{16a2}\u{16a6}\"");
+        assert_eq!(at(&doc, 6), "x\n\"\u{16a0}\u{16a2}\u{16a6}\"");
+    }
+
+    #[test]
+    fn the_last_comment_of_a_document_ends_its_line() {
+        // `aaaabbbbbb` is ten columns. A comment with nothing at all after it ends its
+        // line as one before a line break does, and takes no room: the group fits.
+        let list = || {
+            Doc::group(vec![
+                Doc::text("aaaa"),
+                Doc::soft_line(),
+                Doc::text("bbbbbb"),
+            ])
+        };
+        let doc = Doc::concat(vec![list(), Doc::comment("# c")]);
+        assert_eq!(at(&doc, 10), "aaaabbbbbb# c");
+        assert_eq!(at(&doc, 9), "aaaa\nbbbbbb# c");
+        // with text after it on the line, the comment is in the middle of the line and
+        // takes the room it has
+        let doc = Doc::concat(vec![list(), Doc::comment("/* c */"), Doc::text("x")]);
+        assert_eq!(at(&doc, 18), "aaaabbbbbb/* c */x");
+        assert_eq!(at(&doc, 17), "aaaa\nbbbbbb/* c */x");
+    }
+
+    #[test]
     fn the_trailing_comma_comes_and_goes_with_the_break() {
         let doc = list("[", vec![Doc::text("1"), Doc::text("2")], "]");
         assert_eq!(at(&doc, 20), "[1, 2]");

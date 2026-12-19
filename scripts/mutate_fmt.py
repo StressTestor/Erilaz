@@ -69,10 +69,16 @@ MUTATIONS = [
         "            if true {\n                return false;",
     ),
     (
-        "a comment that ends its line takes room",
+        "the last comment of a document, with nothing after it, takes room",
         DOC,
         "                if piece.multiline || (piece.comment && the_line_ends(&probe, stack, next)) {",
         "                if piece.multiline {",
+    ),
+    (
+        "a comment that ends its line takes room",
+        DOC,
+        "fn the_line_ends(probe: &[Item], stack: &[Item], next: usize) -> bool {\n",
+        "fn the_line_ends(probe: &[Item], stack: &[Item], next: usize) -> bool {\n    if next < usize::MAX {\n        return false;\n    }\n",
     ),
     (
         "the gap before a comment is measured as one column",
@@ -199,8 +205,8 @@ MUTATIONS = [
     (
         "an empty block is written without its space",
         PRINTER,
-        "            return Ok(Doc::concat(vec![open, Doc::space(), close]));",
-        "            return Ok(Doc::concat(vec![open, close]));",
+        "                parts.push(Doc::space());\n                parts.push(close);\n                return Ok(Doc::concat(parts));",
+        "                parts.push(close);\n                return Ok(Doc::concat(parts));",
     ),
     (
         "the blank line between two statements is dropped",
@@ -263,12 +269,20 @@ def check_all_apply():
 
 
 def copy_tree(tree):
+    """A fresh copy of the workspace. The files are written, not copied with their dates:
+    cargo rebuilds what is newer than its last build, and the build directory may hold
+    the build of the last mutation of an earlier run. A copy with the old dates would
+    look older than that build, and the tests would run on the mutation."""
     if os.path.isdir(tree):
         shutil.rmtree(tree)
     os.makedirs(tree)
     for name in ["Cargo.toml", "Cargo.lock", "rust-toolchain.toml"]:
-        shutil.copy2(os.path.join(ROOT, name), os.path.join(tree, name))
-    shutil.copytree(os.path.join(ROOT, "crates"), os.path.join(tree, "crates"))
+        shutil.copyfile(os.path.join(ROOT, name), os.path.join(tree, name))
+    shutil.copytree(
+        os.path.join(ROOT, "crates"),
+        os.path.join(tree, "crates"),
+        copy_function=shutil.copyfile,
+    )
 
 
 def run_tests(tree, target):
@@ -325,6 +339,9 @@ def main():
     for number, (name, file, old, new) in chosen:
         path = os.path.join(tree, file)
         pristine = read(os.path.join(ROOT, file))
+        # the date of the file must be later than the last build, also where the file
+        # system keeps dates to the second only
+        time.sleep(1.1)
         write(path, pristine.replace(old, new))
         began = time.time()
         verdict, command, detail = run_tests(tree, target)

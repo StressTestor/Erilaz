@@ -841,6 +841,15 @@ const GOLDEN: &[(&str, &str)] = &[
         "laukaz _ = \\ff(\n    |\\xa| {\n        1\n    },\n) + \\aa + \\bb;\n",
     ),
 
+    // What the validation by mutation found untested (`scripts/mutate_fmt.py`).
+    //
+    // A string is measured by its characters, not by its bytes: twenty runes in a string
+    // are twenty columns and sixty bytes. This line is exactly 100 columns.
+    (
+        "\\ff(\"\u{16a0}\u{16a2}\u{16a0}\u{16a2}\u{16a0}\u{16a2}\u{16a0}\u{16a2}\u{16a0}\u{16a2}\u{16a0}\u{16a2}\u{16a0}\u{16a2}\u{16a0}\u{16a2}\u{16a0}\u{16a2}\u{16a0}\u{16a2}\", \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\");",
+        "\\ff(\"\u{16a0}\u{16a2}\u{16a0}\u{16a2}\u{16a0}\u{16a2}\u{16a0}\u{16a2}\u{16a0}\u{16a2}\u{16a0}\u{16a2}\u{16a0}\u{16a2}\u{16a0}\u{16a2}\u{16a0}\u{16a2}\u{16a0}\u{16a2}\", \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\");\n",
+    ),
+
     // the examples of SPEC.md, each one as it stands there (sections 4, 6.2, 7.2, 7.5,
     // 7.4, 7.6 and 8): what the spec shows must be a program
     (
