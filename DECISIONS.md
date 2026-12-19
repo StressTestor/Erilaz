@@ -70,6 +70,16 @@ A keyword is spelled by its ASCII alias, the name of its rune. Where an entry be
 | Type ascription has the syntax `(e: T)`. | It gives `\none` and `\dekode` a type in any position. A generic call syntax `f<T>(x)` would collide with `<`. | `ExprKind::Ascribe`. |
 | `\dekode` takes its target type from the context. | Same reason. | Builtin `\dekode`. |
 | `never` exists internally and cannot be written. | Diverging branches type-check without special cases. | `Type::Never`. |
+| `Bytes`, `Path` and `Sealed` are built-in types without a literal and without new syntax (brief 3.7 as amended, `SPEC.md` 6.4). | The lexer, the parser and the formatter are built and tested; a type that needs no token and no grammar rule leaves all three as they are. | `erilaz-checker/src/types.rs`; the built-ins of `SPEC.md` 11. |
+| A string literal is a `Path` where the context expects one, and a `Str` everywhere else. Nothing but a literal does this. | The script's own text is trusted (brief 3.10) and should not cost a call: `\read_text("in.json")` reads as before. A text that was given to the script is a `Str` in a binding, and reaches a file only through `\to_path` or `\join_path`, which a reader can search for. The checker already carries an expected type into every position a literal can stand in. | Checker, string literal in check mode; E2017 for a literal that is no path. |
+| A `Path` refuses the empty text and control characters, and nothing else. `\join_path` refuses a name with an empty part, `.`, `..` or a backslash. | Control characters in a file name are an accident or an attack, and no system needs them. The other invisible characters are in real file names (a Persian name with a zero-width non-joiner), and refusing them would make such files unreadable to a script. The backslash is refused on every system so that a name means the same below a directory everywhere. | Builtins `\to_path`, `\join_path`. |
+| The rules of a `Path` are rules on its text. They do not look at the file system. | The grants do, and follow links (`SPEC.md` 13). Two checks of the file system in two places would be two races. `\join_path` gives a script a bound narrower than its grant; it does not replace the grant. | `SPEC.md` 6.4 says what a link can still do. |
+| `Sealed` holds bytes, displays as `<sealed>`, has no `==` and no JSON form, and neither has a type that holds one. `\unseal` is the one way out. | Each of the three is a way a secret reaches a log, a timing or a file without the script saying so. The rule on a type that holds one is the rule function types have already (E2013, E2014), so the checker gains no new kind of check. | Checker: equality and JSON form; `display.rs`. |
+| A sealed value is not wiped from memory when it is dropped, and the spec says so. | Without unsafe code a write that nothing reads afterwards may be removed by the compiler; a promise that cannot be tested is not made. | `SPEC.md` 6.4. |
+| `\same` promises that it reads every byte of both values, not that it takes constant time. | The first is a property of the code and can be read off it. The second is a property of the compiled program on a machine, which this tree has no means to measure. | Builtin `\same`. |
+| `Bytes`, `Path` and `Sealed` have no JSON form. | For bytes the encoding (hex, base64, base64url) would be a guess. A path decoded from JSON would skip `\to_path`. A secret must not be encoded by a type-directed walk. | Checker E2014. |
+| Bit operations are functions (`\bit_and`, `\shift_left`), not operators, and `\shift_right` moves zeros in. | An operator is a token, a precedence level and a formatter rule; a function is a row of a table. Code that packs and unpacks bits wants the zero-filling shift, and a script that wants the other divides. | Builtins of `SPEC.md` 11.2. |
+| The standard library has SHA-256 and HMAC-SHA-256 and no other cryptography. | A digest has no secret-dependent branch and is fully pinned by the vectors of its standard, so a version written here can be shown right. A cipher, a signature or a random number generator can pass every test and be broken; the brief refuses the dependency that would supply one. | `erilaz-runtime` (stage 6); to be tested against the vectors NIST publishes for FIPS 180-4 and those of RFC 4231. |
 
 ## Runtime
 
@@ -85,6 +95,11 @@ A keyword is spelled by its ASCII alias, the name of its rune. Where an entry be
 | `\exit(\n)` returns `never` and ends the process with the low 8 bits of `\n`. | Scripts need exit codes without a module system. | Builtin `\exit`. |
 | `\sort_by` uses a merge sort written in the tree. | The comparator is Erilaz code; the sort must have no panic path for a bad comparator. | Builtin `\sort_by`. |
 | When stdout closes early the program stops quietly with code 0. | `erilaz run x.erz \| head` should not print an error. | Driver output handling. |
+| `\print`, `\println`, `\eprint` and `\eprintln` write control characters as escapes, always, whether or not the output is a terminal. The tab and the line feed pass. `\print_raw` writes a text as it is. | A script over hostile input prints that input (brief 5.8). Escaping only on a terminal would make a log written to a file dangerous to read later, and would make output differ between a test and a run. The safe form is the short name. | `erilaz-runtime` output; `SPEC.md` 11.1. |
+| Printing escapes the control characters only; the other invisible characters pass, and `\show` escapes them all. | A terminal obeys control characters. A zero-width joiner or a variation selector in Persian text or an emoji is part of what the user meant to print, and escaping it would break ordinary output. `\show` is for the case where the reader must see everything. | `SPEC.md` 11.1. |
+| A step of `--max-steps` is one evaluation of an expression, and a built-in call is one step. | It is exact and the same on every machine, so the budget of a test is a number and not a time. The size limits bound what one built-in call can cost. | `erilaz-runtime` evaluator; E3009. |
+| `--max-memory` counts the content of live strings, byte strings, lists and maps by a fixed rule (bytes; 16 for each element; 48 for each entry), not the memory of the process. | The interpreter can count what it allocates for values without unsafe code and without asking the operating system; the number is the same on every machine. | `erilaz-runtime/src/value.rs`; E3010. |
+| `\segment` outside its list or byte string is an `\err`, and is no runtime error. | `SPEC.md` 11 gave it a `Result` and 9.1 listed it under E3007 as well; the table of section 11 is the normative one, and a range worked out from input should be the script's to handle. | Builtin `\segment`; `SPEC.md` 9.1. |
 
 ## JSON
 
@@ -106,13 +121,15 @@ A keyword is spelled by its ASCII alias, the name of its rune. Where an entry be
 | The command line's own file access (reading a source file, writing a formatted file) uses the same module in an unrestricted mode. | All file access lives in one module, as the brief requires. | `erilaz-capability/src/io.rs`. |
 | `\setting` of an ungranted variable is a violation, not `\none`. | `\none` would let a script probe the environment. | Builtin `\setting`. |
 | The remaining time-of-check race is a documented limitation, not a solved problem. | Closing it needs directory-relative opening, which the standard library does not offer without unsafe code. | SPEC 13, README. |
+| `erilaz check --grants` lists every place a script names a built-in function that needs a grant, with the path or the variable when it is a literal. | A reader decides what to grant before running anything. The list is complete because a script has no way to reach a built-in except by its name: no reflection, no evaluation of text. A path that is a literal is known before the run, which is what the literal rule of `Path` gives. | Checker, after name resolution; `SPEC.md` 13.2. |
+| `\sealed_setting` needs the same grant as `\setting`. | It reads the same variable. | `erilaz-capability`. |
 
 ## Diagnostics
 
 | Choice | Reason | Isolated in |
 |---|---|---|
 | A rustc-like format: code, message, echoed line, labelled spans, notes. | Readable, and the expected output of a test is exact text. | `erilaz-core/src/diag.rs`. |
-| Codes run E0001–E0015 (lex), E1001–E1005 (parse), E2001–E2016 (check), E3001–E3008 (run), E4001 (privilege), E6001 (internal). | A test compares the list with the table of `SPEC.md` section 15.2, row by row. | `erilaz-core/src/diag.rs` (`Code::ALL`, `the_codes_are_those_of_the_table_of_spec_md`). |
+| Codes run E0001–E0015 (lex), E1001–E1005 (parse), E2001–E2017 (check), E3001–E3010 (run), E4001 (privilege), E6001 (internal). | A test compares the list with the table of `SPEC.md` section 15.2, row by row. | `erilaz-core/src/diag.rs` (`Code::ALL`, `the_codes_are_those_of_the_table_of_spec_md`). |
 | Exit codes: 0, 1, 2 (source error, did not run), 3 (runtime), 4 (privilege), 5 (`fmt --check`), 6 (internal). | A script's caller can tell "did not compile" from "failed at run time". | `erilaz/src/main.rs`. |
 | A runtime error prints the call path. | A tree-walking interpreter has it for free and it saves the user a re-run. | `erilaz-runtime`. |
 | An unbound identifier that starts with a keyword rune gets a "missing space" note; this is the brief's rule and its message is fixed here. | The message is tested. | Checker `unknown identifier`. |
@@ -198,11 +215,11 @@ The default decisions of brief section 3, copied so each is easy to revisit. The
 | 4 | Keyword boundary: longest match; a missing-space suggestion for an unbound identifier that starts with a keyword rune. | lexer part implemented; the missing-space suggestion waits for the checker (stage 4) | Lexer identifier rule, checker E2001 |
 | 5 | Younger hex prefix `0y`. | implemented | Lexer number rule |
 | 6 | Canonical saved form is runes; `fmt` and `fmt --ascii`; identifiers, string and comment bytes, and literal radix never change. | the formatter is built and not finished: its properties hold on 2,000 generated programs and fail on 6 of 1,000,000 (`PROGRESS.md`, round 4); the command that runs it is not built yet | `erilaz-fmt` |
-| 7 | Type surface: `Int`, `Float`, `Bool`, `Str`, `Unit`, `List`, `Map`, `Option`, `Result`, `Json`, structs, enums with payloads, exhaustive `mannaz`; no user generics. | not built yet: checker is stage 4 | `erilaz-checker` |
+| 7 | Type surface: `Int`, `Float`, `Bool`, `Str`, `Unit`, `List`, `Map`, `Option`, `Result`, `Json`, and by amendment 4 `Bytes`, `Path` and `Sealed`; structs, enums with payloads, exhaustive `mannaz`; no user generics. | not built yet: checker is stage 4 | `erilaz-checker` |
 | 8 | Integer overflow and division by zero are runtime errors. | not built yet: interpreter is stage 5 | `erilaz-runtime/src/ops.rs` |
 | 9 | Value semantics; immutable unless `uruz`; no shared mutable references; closures capture by value. Cycles are impossible (SPEC 10.3). | not built yet: interpreter is stage 5 | `erilaz-runtime/src/value.rs` |
 | 10 | Threat model: a trusted script over hostile input; a hostile script is out of scope. | specified in `SPEC.md` section 13; the README that must say it is stage 9 | `README.md` |
-| 11 | Privilege: deny by default; stdout, stderr and stdin only; `--allow-read`, `--allow-write`, `--allow-env`; the REPL has the same default; no network, processes or FFI. | not built yet: capability crate is stage 6 | `erilaz-capability` |
+| 11 | Privilege: deny by default; stdout, stderr and stdin only; `--allow-read`, `--allow-write`, `--allow-env`; the REPL has the same default; no network, processes or FFI. By amendment 6, `--max-steps`, `--max-memory` and `check --grants`. | not built yet: capability crate is stage 6 | `erilaz-capability` |
 | 12 | ASCII punctuation; runic punctuation U+16EB to U+16ED reserved and unused. | implemented | Lexer, E0006 |
 
 ## Blocked

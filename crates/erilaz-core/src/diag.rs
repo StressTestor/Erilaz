@@ -80,6 +80,8 @@ impl Code {
     pub const E2015: Code = Code(2015);
     /// Match too complex to check.
     pub const E2016: Code = Code(2016);
+    /// A string literal that is not a path.
+    pub const E2017: Code = Code(2017);
     /// Arithmetic overflow.
     pub const E3001: Code = Code(3001);
     /// Division by zero.
@@ -96,6 +98,10 @@ impl Code {
     pub const E3007: Code = Code(3007);
     /// Output could not be written.
     pub const E3008: Code = Code(3008);
+    /// The step budget of the run is spent.
+    pub const E3009: Code = Code(3009);
+    /// The memory budget of the run is spent.
+    pub const E3010: Code = Code(3010);
     /// Privilege denied.
     pub const E4001: Code = Code(4001);
     /// Internal error: a bug in erilaz, never a fault of the program.
@@ -138,6 +144,7 @@ impl Code {
         Code::E2014,
         Code::E2015,
         Code::E2016,
+        Code::E2017,
         Code::E3001,
         Code::E3002,
         Code::E3003,
@@ -146,6 +153,8 @@ impl Code {
         Code::E3006,
         Code::E3007,
         Code::E3008,
+        Code::E3009,
+        Code::E3010,
         Code::E4001,
         Code::E6001,
     ];
@@ -466,7 +475,7 @@ mod tests {
         let mut sorted = Code::ALL.to_vec();
         sorted.sort();
         assert_eq!(sorted, Code::ALL);
-        assert_eq!(Code::ALL.len(), 45);
+        assert_eq!(Code::ALL.len(), 48);
     }
 
     #[test]

@@ -11,8 +11,8 @@ interpret**. A program that fails any of the first three stages never runs.
 ## 1. Status
 
 * The owner's fixed decisions (section 2 of the brief) and default decisions (section 3
-  of the brief) are implemented as written. Choices the brief leaves open are recorded in
-  `DECISIONS.md`.
+  of the brief) are implemented as written, with the amendments that section 10 of the
+  brief records. Choices the brief leaves open are recorded in `DECISIONS.md`.
 * Every table marked *normative* is tested against the code by
   `cargo test -p erilaz --test spec_tables`.
 
@@ -424,6 +424,9 @@ name is also its constructor.
 | `Option<T>` | `\option<T>` | ᛟᛈᛏᛁᛟᚾ | `\none` or `\some(value)` |
 | `Result<T, E>` | `\result<T, E>` | ᚱᛖᛊᚢᛚᛏ | `\ok(value)` or `\err(error)` |
 | `Json` | `\json` | ᛃᛊᛟᚾ | free-form JSON (section 12) |
+| `Bytes` | `\bytes` | ᛒᛇᛏᛖᛊ | a string of bytes (6.4) |
+| `Path` | `\path` | ᛈᚨᛏᚺ | the name of a file or a directory (6.4) |
+| `Sealed` | `\sealed` | ᛊᛖᚨᛚᛖᛞ | a secret (6.4) |
 | `(A, B) -> R` | `(A, B) -> R` | | function type |
 
 `Option` and `Result` are built-in enums. `\none`, `\some`, `\ok` and `\err` are their
@@ -457,6 +460,67 @@ ansuz \shape { \dot, \box(\int, \int), \ring(\float) }   /* variants with payloa
 
 A `Map` key type is `Int`, `Str` or `Bool` (E2015). Keys compare by value.
 
+### 6.4 Bytes, Path and Sealed
+
+Three built-in types are there for what they refuse. Each keeps one kind of value apart
+from text, so that the place where text turns into it, or it into text, is a call that a
+reader can search for.
+
+**`Bytes`** is a string of bytes: what a file holds, what a digest takes and what it
+gives. It is not text. It becomes text by a decoding that is named (`\to_text`, `\hex`,
+`\base64`), and text becomes bytes by an encoding that is named (`\to_bytes`,
+`\parse_hex`, `\parse_base64`). There is no literal for it.
+
+* `a + b` joins two byte strings. `b[i]` is the byte at index `i`, an `Int` from 0 to
+  255. `==` and `!=` compare. A `raido` loop over a byte string goes through its bytes.
+  `\length`, `\get` and `\segment` take one.
+* It has no order (`<` is E2013) and no JSON form (E2014): a script that puts bytes into
+  JSON says which encoding it means.
+
+**`Path`** is the name of a file or a directory. Every function of the standard library
+that touches a file takes a `Path`, and none takes a `Str`. A `Path` comes from three
+places only:
+
+* A string literal written where a `Path` is expected (7.2):
+  `\read_text("data/in.json")`. The literal is the script's own text.
+* `\to_path(\text)`, which gives a `Result`. It is the way in for a text that the
+  script was given: an argument, a line of input, a name out of a JSON document.
+* `\join_path(\base, \name)`, which gives a `Result`. The path it gives lies below
+  `\base`, by the rule that follows.
+
+So a text from input reaches the file system only through a call that can refuse it.
+
+* The text of a `Path` is never empty and holds no control character (U+0000 to U+001F,
+  U+007F to U+009F). `\to_path` and `\join_path` give `\err` for such a text. A string
+  literal that breaks the rule where a `Path` is expected is E2017.
+* `\join_path(\base, \name)` takes `\name` as one or more parts with `/` between
+  them, and gives `\err` unless every part is a name of its own: `\name` is not empty,
+  no part is empty, `.` or `..`, and there is no backslash in it. So `\name` does not
+  begin with `/`, and cannot climb out of `\base`. The result is the text of `\base`, a
+  `/` unless `\base` ends with one, and `\name`.
+* Both are rules about the text. Neither looks at the file system: a link below
+  `\base` can lead out of it, and what the script may touch is decided by its grants
+  (section 13), which do follow links.
+* `==` and `!=` compare the text, exactly. A `Path` has no order, no `+` and no JSON form
+  (E2014): a path read out of JSON goes through `\to_path`.
+
+**`Sealed`** holds the bytes of a secret: a token, a key, a password. It is made by
+`\seal` from a text or from bytes, or by `\sealed_setting`, which reads a variable of
+the environment without the value ever being a `Str` of the program.
+
+* It cannot be shown. Its display is `<sealed>` wherever it stands (10.4), so `\str`,
+  `\println`, the REPL and a runtime diagnostic print nothing of it.
+* It cannot be compared with `==` or `!=`, and neither can a type that holds one
+  (E2013). `\same(\a, \b)` compares two of them, and reads every byte of both whatever
+  it finds: it does not stop at the first difference.
+* It has no JSON form, and neither has a type that holds one (E2014).
+* `\keyed_sha256(\key, \data)` uses a sealed key as it is.
+* `\unseal` gives the bytes back. It is the one way out, and the value it gives is an
+  ordinary one: from there on the script answers for it.
+
+What is not promised: the memory of the process is not wiped when a sealed value is
+dropped, and nothing but `\same` is written with the time it takes in mind.
+
 ## 7. Typing rules
 
 ### 7.1 Declarations
@@ -487,6 +551,11 @@ context expects; in *infer* mode it computes a type.
   `(\none: \option<\int>)`.
 * Equality of types is exact. There is no subtyping and no conversion between `Int` and
   `Float`.
+* **A string literal where a `Path` is expected is a `Path`.** When the type the context
+  expects is known to be `Path`, a string or a raw string literal is checked as a path:
+  it has type `Path`, and its text must be one (6.4, E2017). Everywhere else a string
+  literal is a `Str`. Only a literal does this: a `Str` in a binding is never a `Path`,
+  and passing one where a `Path` is expected is E2003, with a note that names `\to_path`.
 
 ### 7.3 Expressions
 
@@ -498,12 +567,12 @@ context expects; in *infer* mode it computes a type.
 | `-x` | `x` is `Int` or `Float` | type of `x` |
 | `!x` | `x` is `Bool` | `Bool` |
 | `a && b`, `a \|\| b` | both `Bool` | `Bool` |
-| `a + b` | `Int`, `Float`, `Str` or `List`, both the same | that type |
+| `a + b` | `Int`, `Float`, `Str`, `Bytes` or `List`, both the same | that type |
 | `a - b`, `a * b` | `Int` or `Float` | that type |
 | `a / b`, `a % b` | `Int` or `Float` | that type |
 | `a == b`, `a != b` | both the same type, and it supports equality | `Bool` |
 | `a < b` and the rest | `Int`, `Float` or `Str`, both the same | `Bool` |
-| `a[i]` | `a` is `List<T>` and `i` is `Int`, or `a` is `Map<K, V>` and `i` is `K` | `T` or `V` |
+| `a[i]` | `a` is `List<T>` and `i` is `Int`, or `a` is `Bytes` and `i` is `Int`, or `a` is `Map<K, V>` and `i` is `K` | `T`, `Int` or `V` |
 | `a.f` | `a` is a struct with field `f` | type of the field |
 | `f(a, b)` | `f` has a function type; each argument checks against its parameter | return type |
 | `C(a, b)` | `C` is a struct or a variant; the arguments check against its fields | the struct or enum type |
@@ -518,9 +587,9 @@ context expects; in *infer* mode it computes a type.
 | `{ … e }` | — | type of `e`, or `()` without a tail |
 | `gebo e`, `berkanan`, `kauna` | see 7.7 | `never` |
 
-**Equality.** A type supports `==` and `!=` unless it contains a function type (E2013).
-**Ordering.** `<`, `<=`, `>` and `>=` are defined for `Int`, `Float` and `Str` only
-(E2013). Strings compare by code point.
+**Equality.** A type supports `==` and `!=` unless it contains a function type or
+`Sealed` (E2013). **Ordering.** `<`, `<=`, `>` and `>=` are defined for `Int`, `Float`
+and `Str` only (E2013). Strings compare by code point.
 
 ### 7.4 Assignment
 
@@ -590,7 +659,8 @@ mannaz \nn {
 | `v` | a variant without payload, when `v` is such a variant |
 
 A single name is a **binding**, not a comparison, unless it is the name of a variant
-without a payload.
+without a payload. A string pattern matches a `Str`: a `Bytes`, a `Path` or a `Sealed` is
+matched by `_` or by a binding only.
 
 Rules:
 
@@ -618,8 +688,8 @@ Rules:
   outward, then stores.
 * `mannaz` evaluates its scrutinee once.
 * `raido \x ingwaz \e { … }` evaluates `\e` once and iterates over that value: the
-  elements of a list, the code points of a string, or the keys of a map. Each iteration
-  binds `\x` afresh.
+  elements of a list, the code points of a string, the bytes of a byte string, or the
+  keys of a map. Each iteration binds `\x` afresh.
 * `raido \c { … }` tests `\c` before every iteration. `raido { … }` ends with `berkanan`.
   Every loop evaluates to `()`.
 * A function ends at its tail value or at `gebo`.
@@ -635,12 +705,14 @@ Nothing of the kind can be caught.
 |---|---|
 | Integer overflow or underflow in `+`, `-`, `*`, unary `-`, `/` or `\abs` | E3001 |
 | Integer division or remainder by zero | E3002 |
-| List index out of range; map key absent in `m[k]` | E3003 |
+| List or byte string index out of range; map key absent in `m[k]` | E3003 |
 | `\unwrap` or `\must` on `\none` or `\err` | E3004 |
 | More nested calls than `max_call_depth`, or more nested evaluations than `max_eval_depth` | E3005 |
-| A string, list or map larger than its limit; `\range` longer than `max_list_len` | E3006 |
-| A bad argument: `\insert` or `\segment` outside the list, `\to_int` of a NaN, infinite or out-of-range float, a byte outside 0 to 255, an empty `\split` or `\rewrite` separator, a duplicate key in a map literal | E3007 |
+| A string, byte string, list or map larger than its limit; `\range` longer than `max_list_len` | E3006 |
+| A bad argument: `\insert` outside the list, `\to_int` of a NaN, infinite or out-of-range float, a shift by less than 0 or more than 63 places, an empty `\split` or `\rewrite` separator, a duplicate key in a map literal | E3007 |
 | stdout or stderr could not be written | E3008 |
+| More steps than the run was given with `--max-steps` (13.1) | E3009 |
+| More memory than the run was given with `--max-memory` (13.1) | E3010 |
 
 Floating point follows IEEE 754: `1.0 / 0.0` is `inf` and `0.0 / 0.0` is `NaN`. They
 are not errors.
@@ -691,9 +763,12 @@ printed with runes, or in ASCII form when the REPL is in `:ascii` mode.
 | enum value | `variant`, `variant(payload)`; so `\none`, `\some(1)`, `\ok(1)`, `\err("boom")` |
 | function, closure, built-in | `<function name>`, `<closure>`, `<builtin name>` |
 | `Json` | compact JSON text |
+| `Bytes` | `<bytes 0a1b2c>`: the bytes as lower-case hexadecimal digits; `<bytes>` when there are none |
+| `Path` | the text of the path; inside a list, map, struct or variant it is quoted as a `Str` is |
+| `Sealed` | `<sealed>`, whatever it holds |
 
 The printed form of a struct, enum value, list or map is valid Erilaz that reads back to
-an equal value.
+an equal value, unless it holds a function, a byte string or a sealed value.
 
 ## 11. Standard library
 
@@ -703,29 +778,38 @@ tested against the code.
 
 The **Grant** column names the grant a function needs (section 13). `uruz` in that column
 marks a function that changes its first argument: that argument must be a mutable binding
-or a path into one, exactly like the target of an assignment. Every function that can
-fail returns a `Result` or an `Option`; none of them aborts on bad input unless the table
-says so.
+or a path into one, exactly like the target of an assignment. `json` marks a function
+whose type must have a JSON form (12.4). Every function that can fail returns a `Result`
+or an `Option`; none of them aborts on bad input unless the table says so.
 
 | Name (ASCII form) | Rune form | Type | Grant | Meaning |
 |---|---|---|---|---|
-| `\print` | ᛈᚱᛁᚾᛏ | `(s: Str) -> Unit` | none | Writes `s` to stdout without a newline. |
-| `\println` | ᛈᚱᛁᚾᛏᛚᚾ | `(s: Str) -> Unit` | none | Writes `s` and a newline to stdout. |
-| `\eprint` | ᛖᛈᚱᛁᚾᛏ | `(s: Str) -> Unit` | none | Writes `s` to stderr without a newline. |
-| `\eprintln` | ᛖᛈᚱᛁᚾᛏᛚᚾ | `(s: Str) -> Unit` | none | Writes `s` and a newline to stderr. |
+| `\print` | ᛈᚱᛁᚾᛏ | `(s: Str) -> Unit` | none | Writes `s` to stdout without a newline. Control characters are written as escapes (11.1). |
+| `\println` | ᛈᚱᛁᚾᛏᛚᚾ | `(s: Str) -> Unit` | none | Writes `s` and a newline to stdout. Control characters are written as escapes (11.1). |
+| `\eprint` | ᛖᛈᚱᛁᚾᛏ | `(s: Str) -> Unit` | none | Writes `s` to stderr without a newline. Control characters are written as escapes (11.1). |
+| `\eprintln` | ᛖᛈᚱᛁᚾᛏᛚᚾ | `(s: Str) -> Unit` | none | Writes `s` and a newline to stderr. Control characters are written as escapes (11.1). |
+| `\print_raw` | ᛈᚱᛁᚾᛏ_ᚱᚨᚹ | `(s: Str) -> Unit` | none | Writes `s` to stdout exactly as it is. |
+| `\eprint_raw` | ᛖᛈᚱᛁᚾᛏ_ᚱᚨᚹ | `(s: Str) -> Unit` | none | Writes `s` to stderr exactly as it is. |
+| `\show` | ᛊᚺᛟᚹ | `(s: Str) -> Str` | none | `s` as a string literal writes it, in quotes, with an escape for every character that cannot be seen (11.1). |
 | `\read_line` | ᚱᛖᚨᛞ_ᛚᛁᚾᛖ | `() -> Result<Option<Str>, Str>` | none | Reads one line from stdin without its line ending. `\ok(\none)` is end of input. |
 | `\read_all` | ᚱᛖᚨᛞ_ᚨᛚᛚ | `() -> Result<Str, Str>` | none | Reads all of stdin as UTF-8 text. |
 | `\args` | ᚨᚱᚷᛊ | `() -> List<Str>` | none | Arguments given after the script path on the command line. |
 | `\exit` | ᛖᚦᛁᛏ | `(code: Int) -> Never` | none | Ends the process with `code` (its low 8 bits). Never returns. |
-| `\read_text` | ᚱᛖᚨᛞ_ᛏᛖᚦᛏ | `(path: Str) -> Result<Str, Str>` | read | Reads a UTF-8 text file. |
-| `\write_text` | ᚹᚱᛁᛏᛖ_ᛏᛖᚦᛏ | `(path: Str, text: Str) -> Result<Unit, Str>` | write | Creates or truncates a file and writes `text`. |
-| `\append_text` | ᚨᛈᛈᛖᚾᛞ_ᛏᛖᚦᛏ | `(path: Str, text: Str) -> Result<Unit, Str>` | write | Appends `text` to a file, creating it if needed. |
-| `\read_bytes` | ᚱᛖᚨᛞ_ᛒᛇᛏᛖᛊ | `(path: Str) -> Result<List<Int>, Str>` | read | Reads a file as a list of bytes, each 0 to 255. |
-| `\write_bytes` | ᚹᚱᛁᛏᛖ_ᛒᛇᛏᛖᛊ | `(path: Str, bytes: List<Int>) -> Result<Unit, Str>` | write | Creates or truncates a file and writes `bytes`. Each element must be 0 to 255. |
-| `\file_exists` | ᚠᛁᛚᛖ_ᛖᚦᛁᛊᛏᛊ | `(path: Str) -> Bool` | read | True when a file or directory exists at `path`. |
-| `\list_dir` | ᛚᛁᛊᛏ_ᛞᛁᚱ | `(path: Str) -> Result<List<Str>, Str>` | read | Names of the entries of a directory, sorted. |
+| `\read_text` | ᚱᛖᚨᛞ_ᛏᛖᚦᛏ | `(path: Path) -> Result<Str, Str>` | read | Reads a UTF-8 text file. |
+| `\write_text` | ᚹᚱᛁᛏᛖ_ᛏᛖᚦᛏ | `(path: Path, text: Str) -> Result<Unit, Str>` | write | Creates or truncates a file and writes `text`. |
+| `\append_text` | ᚨᛈᛈᛖᚾᛞ_ᛏᛖᚦᛏ | `(path: Path, text: Str) -> Result<Unit, Str>` | write | Appends `text` to a file, creating it if needed. |
+| `\read_bytes` | ᚱᛖᚨᛞ_ᛒᛇᛏᛖᛊ | `(path: Path) -> Result<Bytes, Str>` | read | Reads a file as bytes. |
+| `\write_bytes` | ᚹᚱᛁᛏᛖ_ᛒᛇᛏᛖᛊ | `(path: Path, bytes: Bytes) -> Result<Unit, Str>` | write | Creates or truncates a file and writes `bytes`. |
+| `\file_exists` | ᚠᛁᛚᛖ_ᛖᚦᛁᛊᛏᛊ | `(path: Path) -> Bool` | read | True when a file or directory exists at `path`. |
+| `\list_dir` | ᛚᛁᛊᛏ_ᛞᛁᚱ | `(path: Path) -> Result<List<Str>, Str>` | read | Names of the entries of a directory, sorted. A name becomes a path with `\join_path`. |
+| `\to_path` | ᛏᛟ_ᛈᚨᛏᚺ | `(text: Str) -> Result<Path, Str>` | none | The path that `text` names. Fails when `text` is empty or holds a control character (6.4). |
+| `\join_path` | ᛃᛟᛁᚾ_ᛈᚨᛏᚺ | `(base: Path, name: Str) -> Result<Path, Str>` | none | The path of `name` below `base`. Fails when `name` could lead out of `base` (6.4). |
 | `\setting` | ᛊᛖᛏᛏᛁᚾᚷ | `(name: Str) -> Option<Str>` | env | The value of the environment variable `name`. |
-| `\length` | ᛚᛖᚾᚷᛏᚺ | `(Str) -> Int, (List<a>) -> Int, (Map<a, b>) -> Int` | none | Number of code points in a string, or of entries in a list or map. |
+| `\sealed_setting` | ᛊᛖᚨᛚᛖᛞ_ᛊᛖᛏᛏᛁᚾᚷ | `(name: Str) -> Option<Sealed>` | env | The value of the environment variable `name`, sealed. It is at no time a `Str` of the program. |
+| `\seal` | ᛊᛖᚨᛚ | `(s: Str) -> Sealed, (b: Bytes) -> Sealed` | none | Seals bytes, or the UTF-8 bytes of a text (6.4). |
+| `\unseal` | ᚢᚾᛊᛖᚨᛚ | `(s: Sealed) -> Bytes` | none | The bytes a sealed value holds: the one way out of it. |
+| `\same` | ᛊᚨᛗᛖ | `(a: Sealed, b: Sealed) -> Bool, (a: Bytes, b: Bytes) -> Bool` | none | True when both hold the same bytes. It reads every byte of both and does not stop at the first difference. |
+| `\length` | ᛚᛖᚾᚷᛏᚺ | `(Str) -> Int, (Bytes) -> Int, (List<a>) -> Int, (Map<a, b>) -> Int` | none | Number of code points in a string, of bytes in a byte string, or of entries in a list or map. |
 | `\str` | ᛊᛏᚱ | `(x: a) -> Str` | none | The display form of a value (see 10.4). |
 | `\to_upper` | ᛏᛟ_ᚢᛈᛈᛖᚱ | `(s: Str) -> Str` | none | Upper-case copy of `s`. |
 | `\to_lower` | ᛏᛟ_ᛚᛟᚹᛖᚱ | `(s: Str) -> Str` | none | Lower-case copy of `s`. |
@@ -743,13 +827,31 @@ says so.
 | `\glyph` | ᚷᛚᛇᛈᚺ | `(n: Int) -> Result<Str, Str>` | none | The string of one code point with number `n`. Rejects surrogates and values above U+10FFFF. |
 | `\parse_int` | ᛈᚨᚱᛊᛖ_ᛁᚾᛏ | `(s: Str) -> Option<Int>` | none | Parses a decimal integer, with optional leading `-`. |
 | `\byte_length` | ᛒᛇᛏᛖ_ᛚᛖᚾᚷᛏᚺ | `(s: Str) -> Int` | none | Number of UTF-8 bytes of `s`. |
+| `\to_bytes` | ᛏᛟ_ᛒᛇᛏᛖᛊ | `(s: Str) -> Bytes` | none | The UTF-8 bytes of `s`. |
+| `\to_text` | ᛏᛟ_ᛏᛖᚦᛏ | `(b: Bytes) -> Result<Str, Str>` | none | The text that `b` is in UTF-8. Fails when `b` is not valid UTF-8. |
+| `\from_list` | ᚠᚱᛟᛗ_ᛚᛁᛊᛏ | `(xs: List<Int>) -> Result<Bytes, Str>` | none | The byte string of the bytes in `xs`. Fails when an element is not from 0 to 255. |
+| `\to_list` | ᛏᛟ_ᛚᛁᛊᛏ | `(b: Bytes) -> List<Int>` | none | The bytes of `b`, each an `Int` from 0 to 255. |
+| `\hex` | ᚺᛖᚦ | `(b: Bytes) -> Str` | none | Two lower-case hexadecimal digits for each byte. |
+| `\parse_hex` | ᛈᚨᚱᛊᛖ_ᚺᛖᚦ | `(s: Str) -> Result<Bytes, Str>` | none | The bytes that hexadecimal digits name, in either case. Fails on an odd number of digits and on any other character. |
+| `\base64` | ᛒᚨᛊᛖ64 | `(b: Bytes) -> Str` | none | Base64 with the alphabet of RFC 4648 section 4, padded with `=`. |
+| `\parse_base64` | ᛈᚨᚱᛊᛖ_ᛒᚨᛊᛖ64 | `(s: Str) -> Result<Bytes, Str>` | none | The bytes of such text. Strict: the padding must be there, and no white space, no other character and no unused bit that is set is accepted. |
+| `\base64_url` | ᛒᚨᛊᛖ64_ᚢᚱᛚ | `(b: Bytes) -> Str` | none | Base64 with the URL-safe alphabet of RFC 4648 section 5, without padding. |
+| `\parse_base64_url` | ᛈᚨᚱᛊᛖ_ᛒᚨᛊᛖ64_ᚢᚱᛚ | `(s: Str) -> Result<Bytes, Str>` | none | The bytes of such text. Strict in the same way, and padding is not accepted. |
+| `\sha256` | ᛊᚺᚨ256 | `(b: Bytes) -> Bytes` | none | The SHA-256 digest of `b` (FIPS 180-4): 32 bytes. |
+| `\keyed_sha256` | ᚲᛖᛇᛖᛞ_ᛊᚺᚨ256 | `(key: Sealed, data: Bytes) -> Bytes` | none | The keyed digest HMAC-SHA-256 of `data` under `key` (RFC 2104): 32 bytes. |
+| `\bit_and` | ᛒᛁᛏ_ᚨᚾᛞ | `(a: Int, b: Int) -> Int` | none | The bits set in both (11.2). |
+| `\bit_or` | ᛒᛁᛏ_ᛟᚱ | `(a: Int, b: Int) -> Int` | none | The bits set in either. |
+| `\bit_xor` | ᛒᛁᛏ_ᚦᛟᚱ | `(a: Int, b: Int) -> Int` | none | The bits set in exactly one. |
+| `\bit_not` | ᛒᛁᛏ_ᚾᛟᛏ | `(a: Int) -> Int` | none | Every bit turned. |
+| `\shift_left` | ᛊᚺᛁᚠᛏ_ᛚᛖᚠᛏ | `(a: Int, n: Int) -> Int` | none | The bits of `a` moved `n` places up. The bits moved out are lost. `n` is from 0 to 63. |
+| `\shift_right` | ᛊᚺᛁᚠᛏ_ᚱᛁᚷᚺᛏ | `(a: Int, n: Int) -> Int` | none | The bits of `a` moved `n` places down, with zeros moved in. `n` is from 0 to 63. |
 | `\parse_float` | ᛈᚨᚱᛊᛖ_ᚠᛚᛟᚨᛏ | `(s: Str) -> Option<Float>` | none | Parses a float, with optional leading `-`. |
 | `\push` | ᛈᚢᛊᚺ | `(xs: List<a>, x: a) -> Unit` | `uruz` | Appends `x` to `xs`. |
 | `\pop` | ᛈᛟᛈ | `(xs: List<a>) -> Option<a>` | `uruz` | Removes and returns the last element. |
 | `\insert` | ᛁᚾᛊᛖᚱᛏ | `(xs: List<a>, i: Int, x: a) -> Unit` | `uruz` | Inserts `x` at index `i`. `i` must be from 0 to the length. |
 | `\take` | ᛏᚨᚲᛖ | `(xs: List<a>, i: Int) -> a, (m: Map<a, b>, k: a) -> Option<b>` | `uruz` | Removes and returns the element at `i`, or the value of a key (`\none` when absent). |
 | `\wipe` | ᚹᛁᛈᛖ | `(xs: List<a>) -> Unit` | `uruz` | Removes every element of `xs`. |
-| `\get` | ᚷᛖᛏ | `(xs: List<a>, i: Int) -> Option<a>, (m: Map<a, b>, k: a) -> Option<b>` | none | Element at `i`, or value of a key, or `\none`. |
+| `\get` | ᚷᛖᛏ | `(xs: List<a>, i: Int) -> Option<a>, (b: Bytes, i: Int) -> Option<Int>, (m: Map<a, b>, k: a) -> Option<b>` | none | Element or byte at `i`, or value of a key, or `\none`. |
 | `\append` | ᚨᛈᛈᛖᚾᛞ | `(xs: List<a>, ys: List<a>) -> List<a>` | none | A new list with the elements of `ys` after those of `xs`. |
 | `\flip` | ᚠᛚᛁᛈ | `(xs: List<a>) -> List<a>` | none | A new list with the elements in reverse order. |
 | `\sort` | ᛊᛟᚱᛏ | `(xs: List<a>) -> List<a>` | none | A sorted copy of a list of `Int`, `Float` or `Str`. |
@@ -758,7 +860,7 @@ says so.
 | `\first` | ᚠᛁᚱᛊᛏ | `(xs: List<a>) -> Option<a>` | none | First element, or `\none`. |
 | `\last` | ᛚᚨᛊᛏ | `(xs: List<a>) -> Option<a>` | none | Last element, or `\none`. |
 | `\rest` | ᚱᛖᛊᛏ | `(xs: List<a>) -> List<a>` | none | A copy without the first element. |
-| `\segment` | ᛊᛖᚷᛗᛖᚾᛏ | `(xs: List<a>, start: Int, end: Int) -> Result<List<a>, Str>` | none | Elements from `start` to `end - 1`. Fails when the range is not inside `xs`. |
+| `\segment` | ᛊᛖᚷᛗᛖᚾᛏ | `(xs: List<a>, start: Int, end: Int) -> Result<List<a>, Str>, (b: Bytes, start: Int, end: Int) -> Result<Bytes, Str>` | none | Elements or bytes from `start` to `end - 1`. Fails when the range is not inside the list or the byte string. |
 | `\sum` | ᛊᚢᛗ | `(xs: List<Int>) -> Int` | none | Sum of the elements. Overflow is a runtime error. |
 | `\map` | ᛗᚨᛈ | `(xs: List<a>, f: (a) -> b) -> List<b>` | none | `f` applied to every element. |
 | `\filter` | ᚠᛁᛚᛏᛖᚱ | `(xs: List<a>, f: (a) -> Bool) -> List<a>` | none | The elements for which `f` returns true. |
@@ -797,6 +899,43 @@ says so.
 | `\type_name` | ᛏᛇᛈᛖ_ᚾᚨᛗᛖ | `(x: a) -> Str` | none | The name of the static type of `x`. |
 
 Names in this table are given in ASCII form; the rune column is the same identifier.
+
+### 11.1 Output that does not drive the terminal
+
+A script prints what it read, and what it read may be hostile. So `\print`, `\println`,
+`\eprint` and `\eprintln` write every control character of their text (U+0000 to
+U+001F, U+007F to U+009F) as an escape. The line feed and the tab are the two
+exceptions: they are written as themselves. The escapes are those of a string literal
+(2.8): `\r`, `\0`, and `\u{hex}` for the rest, so the escape character is written as
+the six characters `\u{1b}`. Nothing else is changed. A backslash of the text is written
+as it is, and so is every character that is not a control character.
+
+A line of input therefore cannot clear the screen, move the cursor, set the title of the
+window, or write over what was printed before it.
+
+`\print_raw` and `\eprint_raw` write a text exactly as it is. They are for output that
+is meant to hold control characters, such as colors the script itself chose.
+
+`\show(\s)` gives `\s` as a string literal writes it: in double quotes, with `\\`,
+`\"`, `\n`, `\t`, `\r` and `\0`, and `\u{hex}` for every other character of the
+table of 2.10. It is what a script prints when its reader must be able to tell what a
+text holds, as in `\println(\show(\name))`: a zero-width space, a bidirectional
+control and a tag character are all seen. The result, read as a string literal, is the
+same text.
+
+The REPL prints a value by the rule of `\println`, and a runtime diagnostic that quotes
+a text of the program by the rule of `\show`.
+
+### 11.2 Bits and digests
+
+The six bit functions read an `Int` as its 64 bits in two's complement. None of them
+can overflow. `\shift_right` moves zeros in, so `\shift_right(-1, 60)` is 15. A shift
+by less than 0 or by more than 63 places is E3007.
+
+`\sha256` and `\keyed_sha256` are written in this repository and tested against the
+vectors that their standards publish. They are the only two: v0 has no cipher, no
+signature and no random numbers, since each of those is easy to write wrongly in a way
+that no test shows.
 
 ## 12. JSON
 
@@ -862,8 +1001,8 @@ fixes `T` it is E2006. `\to_json(\x)` is the inverse.
 | enum | an object with one key, the variant name, whose value is `null` or an array of payloads |
 | `Json` | itself |
 
-`Result` and function types have no JSON form: `\to_json` or `\dekode` at such a type is
-E2014. Decoding is strict: a missing field, an unknown field, or a value of the wrong
+`Result`, `Bytes`, `Path`, `Sealed` and function types have no JSON form: `\to_json` or
+`\dekode` at such a type, or at a type that holds one, is E2014. Decoding is strict: a missing field, an unknown field, or a value of the wrong
 kind is an `\err` that names the field. Decoding stops with an error at depth
 `max_decode_depth`.
 
@@ -876,7 +1015,7 @@ else, unless `erilaz` is started with a grant:
 |---|---|
 | `--allow-read=<path>` | reading the file, or any file under the directory |
 | `--allow-write=<path>` | writing the file, or any file under the directory |
-| `--allow-env=<NAME>` | `\setting` of that one variable |
+| `--allow-env=<NAME>` | `\setting` and `\sealed_setting` of that one variable |
 
 The REPL takes the same flags and has the same default of no grant. There is no network,
 no process spawning and no FFI in v0, granted or not.
@@ -891,12 +1030,59 @@ no process spawning and no FFI in v0, granted or not.
 * **A privilege violation is fatal.** It is not an I/O failure the script can handle: it
   ends the program with E4001 and exit code 4. An ordinary failure such as a missing
   file is a `Result` and carries no path information beyond what the script already had.
-* `\setting` of an ungranted variable is a violation, not `\none`, so a script cannot
-  probe the environment.
+* `\setting` or `\sealed_setting` of an ungranted variable is a violation, not
+  `\none`, so a script cannot probe the environment.
 * **Known limitation: time of check to time of use.** The check and the open are two
   steps. A symbolic link inside a granted directory that is replaced between them can
   redirect the open. Erilaz does not defend a script from an attacker who can write into
   a granted directory while the script runs.
+
+### 13.1 Budgets
+
+`erilaz run` and `erilaz repl` take two more flags. Neither has a default: without the
+flag the run has no budget.
+
+| Flag | Bounds | When it is spent |
+|---|---|---|
+| `--max-steps=<n>` | the steps of the run | E3009 |
+| `--max-memory=<bytes>` | the bytes that live values hold | E3010 |
+
+* A step is one evaluation of an expression. A call of a built-in function is one step
+  whatever it does: the limits of section 14 bound what one such call can cost.
+* The memory counted is the content of the live strings, byte strings, lists and maps. A
+  string or a byte string counts its bytes, a list 16 bytes for each element and a map
+  48 for each entry. What a list or a map holds counts for itself, and a value held in
+  several places counts once. This is not the memory of the process, which is larger: it
+  is a number that grows with what the script keeps, and is the same on every machine.
+* A budget that is spent is a runtime error with exit code 3. It cannot be caught.
+* `<n>` and `<bytes>` are decimal numbers from 1 up. Anything else is a wrong command
+  line, with exit code 1.
+* In the REPL every entry has the steps anew, and the memory is that of the session.
+
+A loop that hostile input drives ends when the input lets it. A budget ends it sooner.
+
+### 13.2 The grants a script can use
+
+`erilaz check --grants <file.erz>` checks the file, runs nothing, and lists every place
+where the script names a built-in function that needs a grant: one line for each, with
+the grant, the position, the function, and the path or the name of the variable when
+that argument is a literal.
+
+```
+read   report.erz:4:15   \read_text        "data/in.json"
+env    report.erz:6:16   \sealed_setting   "REPORT_KEY"
+write  report.erz:21:5   \write_text       not a literal
+```
+
+`not a literal` says that the path or the name is worked out while the script runs, so
+only the grants given at launch decide what that call may touch. A function that is
+named and never called is listed too, with `not called here` in the last column.
+
+The list leaves nothing out: Erilaz has no way to call a function by a name made at run
+time and no way to run text as code, so a script reaches a file or the environment only
+where it names one of these functions. A reader can decide what to grant from the list.
+
+The exit code is 0, or 2 when the file has a diagnostic.
 
 ## 14. Limits (normative)
 
@@ -910,7 +1096,7 @@ Every limit is an explicit Erilaz limit. Reaching one is a diagnostic, never a c
 | `max_match_work` | 1,000,000 | checker: exhaustiveness proof | E2016 |
 | `max_call_depth` | 1,000 | interpreter: nested calls | E3005 |
 | `max_eval_depth` | 10,000 | interpreter: nested evaluations, calls included | E3005 |
-| `max_string_bytes` | 67,108,864 | interpreter: strings and rendered text | E3006 |
+| `max_string_bytes` | 67,108,864 | interpreter: strings, byte strings and rendered text | E3006 |
 | `max_list_len` | 4,000,000 | interpreter | E3006 |
 | `max_map_len` | 1,000,000 | interpreter | E3006 |
 | `max_decode_depth` | 256 | interpreter: `\dekode` | `\err` |
@@ -999,6 +1185,7 @@ were given on the command line.
 | E2014 | check | type has no JSON form |
 | E2015 | check | invalid map key type |
 | E2016 | check | match too complex to check |
+| E2017 | check | a string literal that is not a path |
 | E3001 | run | arithmetic overflow |
 | E3002 | run | division by zero |
 | E3003 | run | index out of range or key absent |
@@ -1007,6 +1194,8 @@ were given on the command line.
 | E3006 | run | resource limit exceeded |
 | E3007 | run | invalid argument |
 | E3008 | run | output could not be written |
+| E3009 | run | step budget spent |
+| E3010 | run | memory budget spent |
 | E4001 | run | privilege denied |
 | E6001 | internal | internal error: a bug in erilaz, never a fault of the program |
 
@@ -1089,7 +1278,7 @@ directory; `target` and `.git` are skipped. Files are rewritten only when they c
 
 ## 17. REPL
 
-`erilaz repl [--allow-read=<path>] [--allow-write=<path>] [--allow-env=<NAME>]`
+`erilaz repl [--allow-read=<path>] [--allow-write=<path>] [--allow-env=<NAME>] [--max-steps=<n>] [--max-memory=<bytes>]`
 
 * Input runs through the same pipeline as a script: lex, parse, check, interpret.
 * **Multi-line input.** A form that is not complete at the end of a line continues on
@@ -1126,3 +1315,8 @@ program that needs arguments, one per line: the file name, then its arguments.
 Bytecode or a virtual machine, user-defined generics, a module or package system beyond
 single files, an LSP, concurrency, networking, FFI, performance work, and publishing.
 The threat model and the reason each of these is out are stated in `README.md`.
+
+Of what a language built for security might have, v0 leaves out: every cipher and every
+signature, and random numbers; capabilities passed as values; a type that marks all
+input as untrusted; and a sandbox of the operating system around the interpreter. The
+brief gives the reason for each in its section 10.
