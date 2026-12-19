@@ -5,7 +5,9 @@
 
 /// The largest source file the lexer accepts, in bytes. E0014.
 pub const MAX_SOURCE_BYTES: usize = 64 << 20;
-/// How deeply brackets, blocks, expressions and types may nest. E1002.
+/// How deeply the parser may nest: one level for every expression, pattern and type it
+/// descends into, and for every link of a chain of operators, calls, indexes or fields.
+/// Brackets and blocks count nothing by themselves. E1002.
 pub const MAX_NESTING_DEPTH: u32 = 256;
 /// How deeply type arguments and struct fields may nest through struct fields. E2012.
 pub const MAX_TYPE_DEPTH: u32 = 128;
@@ -29,7 +31,7 @@ pub const JSON_MAX_DEPTH: u32 = 128;
 pub const JSON_MAX_BYTES: usize = 16 << 20;
 /// The most values in a JSON document. An `err`.
 pub const JSON_MAX_NODES: usize = 1_000_000;
-/// The stack of the thread that runs the pipeline, in bytes.
+/// The stack of the thread that runs the pipeline, in bytes. See `host`.
 pub const HOST_STACK_BYTES: usize = 64 << 20;
 /// The line width of the formatter, in columns.
 pub const FMT_MAX_WIDTH: usize = 100;

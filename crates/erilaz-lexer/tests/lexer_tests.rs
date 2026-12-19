@@ -591,3 +591,27 @@ fn random_bytes_never_panic() {
     assert!(ok > 1000, "{ok}");
     assert!(diag > 1000, "{diag}");
 }
+
+#[test]
+fn input_that_ends_inside_a_construct_is_marked_incomplete() {
+    // A block comment may run on: the REPL reads on while it is not closed.
+    for src in ["/* a comment", "/* a /* nested", "# x\n/* y\n"] {
+        let d = error_str(src);
+        assert!(d.incomplete, "{src:?}: {d:?}");
+        assert_eq!(d.code, Code::E0013);
+    }
+    // A string and an escape cannot continue on the next line, so the end of the entry
+    // is a plain error for them, not half of an entry.
+    for src in [
+        "\"abc",
+        "\"abc\\",
+        "\"abc\n",
+        "\"abc\n\"",
+        "\"\\u{41",
+        "\\",
+        "\\ ",
+    ] {
+        let d = error_str(src);
+        assert!(!d.incomplete, "{src:?}: {d:?}");
+    }
+}

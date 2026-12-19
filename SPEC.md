@@ -288,8 +288,13 @@ Constraints the EBNF does not show:
   fixes where each kind of name may appear: after `:`, after `->`, inside `<…>` and in
   the parameter lists of types, a name must be a type. Everywhere else it must be a
   value.
-* An expression statement may not start with `{`. A map literal must be bound, passed,
-  returned or parenthesized.
+* An expression statement may not start with `{`: that is E1001. A map literal must be
+  bound, passed, returned or parenthesized.
+* **`{ … }` where a value is expected.** `{ }` is an empty map. Otherwise the first item
+  decides, and no lookahead is needed: followed by `:` it is the key of a map entry
+  (`{ k: v, "k": w }`), and anything else is the first statement of a block whose value
+  is that of its last expression (`{ laukaz \x = 1; \x + 1 }`). A map literal that is the
+  first statement of such a block needs parentheses, as anywhere else.
 * The `;` after an expression statement may be left out only for a block-form
   expression: `isaz` (if), `mannaz` (match) or `raido` (loop). A `laukaz` statement or
   an assignment always ends with `;`, except as the last statement of a REPL entry.
@@ -299,11 +304,15 @@ Constraints the EBNF does not show:
   condition is the variable `x`. `ingwaz` (in) is a keyword, so the two cannot be
   confused.
 * The operand of `gebo` (return) is present when the next token can begin an expression.
+* `ehwaz` (else) is followed by a block or by another `isaz`, by nothing else.
 * A parenthesized type must be a function type: `(Int)` alone is E1001.
-* Items (`fehu`, `sowilo`, `ansuz`) are allowed only at the top level (E1005).
-* The target of an assignment must be a name, a field or an index (E1004).
-* Postfix operators do not apply to a block-form expression or a block. Parenthesize
-  first.
+* Items (`fehu`, `sowilo`, `ansuz`) are allowed only at the top level (E1005). An item is
+  not a statement: a `;` after one is E1001, as a lone `;` is anywhere.
+* The target of an assignment must be a name, a field or an index (E1004). A name in
+  parentheses is not a place: `(\x) = 1` is E1004.
+* An assignment is a statement, never an expression: `\ff(\x = 1)` is E1001.
+* Postfix operators do not apply to a block-form expression or to a block:
+  `isaz … { }.x` is E1001. Parenthesize first: `(isaz … { }).x`.
 
 ### 4.1 Operator precedence
 
@@ -848,7 +857,7 @@ Every limit is an explicit Erilaz limit. Reaching one is a diagnostic, never a c
 | Limit | Default | Enforced by | Error |
 |---|---|---|---|
 | `max_source_bytes` | 67,108,864 | lexer | E0014 |
-| `max_nesting_depth` | 256 | parser: brackets, blocks, expressions and types | E1002 |
+| `max_nesting_depth` | 256 | parser: one level for every expression, pattern and type it descends into, and for every link of a chain of operators, calls, indexes or fields. Brackets and blocks count nothing by themselves | E1002 |
 | `max_type_depth` | 128 | checker: type arguments and struct fields | E2012 |
 | `max_match_work` | 1,000,000 | checker: exhaustiveness proof | E2016 |
 | `max_call_depth` | 1,000 | interpreter: nested calls | E3005 |
@@ -867,7 +876,21 @@ Every limit is an explicit Erilaz limit. Reaching one is a diagnostic, never a c
 The pipeline runs on a thread with `host_stack_bytes` of stack. The Erilaz limits are
 sized so that this stack is never exhausted first: at the limits the pipeline uses well
 under a quarter of it, measured in a debug build, the configuration with the largest
-stack frames.
+stack frames. The entry points that take source start that thread themselves
+(`erilaz_core::host::with_host_stack`), so that no caller needs to know it; the functions
+that take tokens or a tree say that they need it. If the operating system refuses a thread
+that large, one with half and then with a quarter of that stack is tried, and a quarter is
+what the limit is tested against. A thread that still cannot be started is E6001.
+
+What the parser makes of `max_nesting_depth`: the statement `((((1))))` with 255 pairs
+of parentheses parses and the 256th is E1002, the same for 255 nested lists, 255 unary
+operators, a chain of 255 operators, calls, indexes or fields, 255 `isaz` nested in each
+other's blocks or through `ehwaz`, 255 nested closures or `mannaz`, 255 nested type
+arguments, and 254 nested constructor patterns. Everything that is flat, such as a list
+of 20,000 elements or a block of 20,000 statements, is not limited by it.
+
+Measured so far, in a debug build: the parser at that limit, for each of those thirteen
+ways of recursing, fits in 6 MiB of stack and overflows 5 MiB.
 
 ## 15. Diagnostics and exit codes
 
@@ -989,7 +1012,10 @@ directory; `target` and `.git` are skipped. Files are rewritten only when they c
 
 * Input runs through the same pipeline as a script: lex, parse, check, interpret.
 * **Multi-line input.** A form that is not complete at the end of a line continues on
-  the next. The prompt changes until the form is complete.
+  the next. The prompt changes until the form is complete. Incomplete means that the
+  input ended inside the form: an unclosed block comment, a block without its `}`, a
+  statement without its `;`. An unterminated string or `\` escape is an error at once,
+  since neither can continue on the next line.
 * **Persistent bindings.** Top-level bindings, functions and types stay for the session.
   A trailing expression has its value and type printed. A `laukaz` statement prints the name, type
   and value.

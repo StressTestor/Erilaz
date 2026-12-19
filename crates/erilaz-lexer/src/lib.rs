@@ -19,7 +19,7 @@
 //! E0001 or another diagnostic. Comments are kept as trivia on the token that follows
 //! them, so the formatter can print them back byte for byte.
 
-use std::rc::Rc;
+use std::sync::Arc;
 
 use erilaz_core::diag::{Code, Diagnostic, char_name, char_quoted};
 use erilaz_core::runes::{self, Keyword, is_runic, is_runic_punctuation};
@@ -31,13 +31,13 @@ pub enum TokenKind {
     /// A keyword, spelled as its rune or as its alias.
     Keyword(Keyword),
     /// An identifier, always in its rune spelling.
-    Ident(Rc<str>),
+    Ident(Arc<str>),
     /// An integer literal.
     Int(i64),
     /// A float literal.
     Float(f64),
     /// A string literal, decoded.
-    Str(Rc<str>),
+    Str(Arc<str>),
     LParen,
     RParen,
     LBrace,
@@ -128,7 +128,7 @@ pub struct Comment {
     /// Where it is, including its delimiters.
     pub span: Span,
     /// Its bytes, exactly as written.
-    pub text: Rc<str>,
+    pub text: Arc<str>,
     /// Line breaks between what came before and this comment. Capped at 2.
     pub nl_before: u8,
     /// Line breaks between this comment and what comes next. Capped at 2.
@@ -277,6 +277,13 @@ impl Lexer<'_> {
         lexical_error(code, message, self.span_from(start))
     }
 
+    /// An error whose cause is that the input ended inside a construct that may run on:
+    /// a block comment. The REPL reads on. A string or an escape cannot continue on the
+    /// next line, so for those the end of the line is a plain error.
+    fn err_open(&self, code: Code, message: String, start: usize) -> Diagnostic {
+        self.err(code, message, start).incomplete()
+    }
+
     fn scan(&mut self) -> Result<(), Diagnostic> {
         if self.starts_with("\u{FEFF}") {
             self.bump();
@@ -364,7 +371,7 @@ impl Lexer<'_> {
                 loop {
                     match self.peek() {
                         None => {
-                            return Err(self.err(
+                            return Err(self.err_open(
                                 Code::E0013,
                                 "block comment is never closed: a `/*` needs a `*/`".to_string(),
                                 start,
@@ -391,7 +398,7 @@ impl Lexer<'_> {
             }
             self.pending.push(Comment {
                 span: self.span_from(start),
-                text: Rc::from(self.slice(start)),
+                text: Arc::from(self.slice(start)),
                 nl_before,
                 nl_after: 0,
             });
@@ -592,7 +599,7 @@ impl Lexer<'_> {
         let single = chars.next().filter(|_| chars.next().is_none());
         Ok(match single.and_then(runes::elder).and_then(|e| e.kw) {
             Some(kw) => TokenKind::Keyword(kw),
-            None => TokenKind::Ident(Rc::from(name.as_str())),
+            None => TokenKind::Ident(Arc::from(name.as_str())),
         })
     }
 
@@ -650,7 +657,7 @@ impl Lexer<'_> {
         }
     }
 
-    fn escape(&mut self, start: usize) -> Result<Rc<str>, Diagnostic> {
+    fn escape(&mut self, start: usize) -> Result<Arc<str>, Diagnostic> {
         self.bump();
         let mut name = String::new();
         loop {
@@ -727,7 +734,7 @@ impl Lexer<'_> {
                 start,
             ));
         }
-        Ok(Rc::from(name.as_str()))
+        Ok(Arc::from(name.as_str()))
     }
 
     /// Digits that satisfy `is_digit`, with single underscores between them.
@@ -947,7 +954,14 @@ impl Lexer<'_> {
         let mut out = String::new();
         loop {
             match self.bump() {
-                None | Some('\n') | Some('\r') => {
+                None => {
+                    return Err(self.err(
+                        Code::E0012,
+                        "string literal is not closed: a `\"` is missing".to_string(),
+                        start,
+                    ));
+                }
+                Some('\n') | Some('\r') => {
                     return Err(self.err(
                         Code::E0012,
                         "string literal is not closed on its line: a `\"` is missing, or the string contains a bare line ending".to_string(),
@@ -1027,7 +1041,7 @@ impl Lexer<'_> {
                 Some(c) => out.push(c),
             }
         }
-        Ok(TokenKind::Str(Rc::from(out.as_str())))
+        Ok(TokenKind::Str(Arc::from(out.as_str())))
     }
 
     fn raw_string(&mut self, start: usize) -> Result<TokenKind, Diagnostic> {
@@ -1051,7 +1065,7 @@ impl Lexer<'_> {
         let content_end = self.pos;
         self.bump();
         let content = self.text.get(content_start..content_end).unwrap_or("");
-        Ok(TokenKind::Str(Rc::from(content)))
+        Ok(TokenKind::Str(Arc::from(content)))
     }
 }
 

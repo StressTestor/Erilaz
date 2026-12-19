@@ -12,3 +12,11 @@ version = "0.1.0"
 dependencies = [
  "erilaz-core",
 ]
+
+[[package]]
+name = "erilaz-syntax"
+version = "0.1.0"
+dependencies = [
+ "erilaz-core",
+ "erilaz-lexer",
+]

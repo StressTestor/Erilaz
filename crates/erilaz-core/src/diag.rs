@@ -213,6 +213,19 @@ impl Diagnostic {
         self.incomplete = true;
         self
     }
+
+    /// An internal error, E6001: a bug in erilaz, never a fault of the program. It has
+    /// no position.
+    pub fn internal(what: impl AsRef<str>) -> Diagnostic {
+        Diagnostic::error(
+            Code::E6001,
+            format!(
+                "internal error: {}. This is a bug in erilaz, not in the program",
+                what.as_ref()
+            ),
+            Span::new(0, 0),
+        )
+    }
 }
 
 /// A codepoint as a diagnostic writes it: `U+16AC`.
