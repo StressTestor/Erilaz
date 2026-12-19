@@ -21,7 +21,7 @@
 
 use std::sync::Arc;
 
-use erilaz_core::diag::{Code, Diagnostic, char_name, char_quoted};
+use erilaz_core::diag::{Code, Diagnostic, char_name, char_quoted, is_bidi_control, is_hidden};
 use erilaz_core::runes::{self, Keyword, is_runic, is_runic_punctuation};
 use erilaz_core::{Span, limits};
 
@@ -180,11 +180,8 @@ pub fn lex(src: &[u8]) -> Result<Vec<Token>, Diagnostic> {
             Span::new(at, at.saturating_add(1)),
         )
     })?;
-    if let Some((at, c)) = text
-        .char_indices()
-        .find(|(_, c)| erilaz_core::diag::is_bidi_control(*c))
-    {
-        return Err(bidi_error(
+    if let Some((at, c)) = hidden_character(text) {
+        return Err(hidden_error(
             c,
             Span::new(at, at.saturating_add(c.len_utf8())),
         ));
@@ -198,6 +195,66 @@ pub fn lex(src: &[u8]) -> Result<Vec<Token>, Diagnostic> {
     };
     lexer.scan()?;
     Ok(lexer.out)
+}
+
+/// The first character of a source file that its reader cannot see, with its offset
+/// (SPEC 2.10). The whole text is read before any token is: a string, a raw string and a
+/// comment are not exempt, and no later rule of the lexer has to remember this one.
+///
+/// Four of these characters have a place. The tab and the line feed stand anywhere. The
+/// carriage return stands before a line feed, as the two are one line ending; alone it
+/// moves a terminal to the start of the line, and what follows it is written over what
+/// came before. The byte order mark stands as the first character of the file.
+fn hidden_character(text: &str) -> Option<(usize, char)> {
+    let mut chars = text.char_indices().peekable();
+    while let Some((at, c)) = chars.next() {
+        if !is_hidden(c) {
+            continue;
+        }
+        let has_a_place = match c {
+            '\t' | '\n' => true,
+            '\r' => matches!(chars.peek(), Some((_, '\n'))),
+            '\u{FEFF}' => at == 0,
+            _ => false,
+        };
+        if !has_a_place {
+            return Some((at, c));
+        }
+    }
+    None
+}
+
+fn hidden_error(c: char, span: Span) -> Diagnostic {
+    if is_bidi_control(c) {
+        return bidi_error(c, span);
+    }
+    let message = if c == '\r' {
+        format!(
+            "carriage return {} that no line feed follows: a terminal writes what comes after it over what came before",
+            char_name(c)
+        )
+    } else if c.is_control() {
+        format!(
+            "control character {} in source: it can change what a terminal shows of the code",
+            char_name(c)
+        )
+    } else {
+        format!(
+            "invisible character {} in source: the code would hold what its reader cannot see",
+            char_name(c)
+        )
+    };
+    let note = if c == '\r' {
+        "a line ends with a line feed, or with a carriage return and a line feed; in a string, write a carriage return as `\\r`".to_string()
+    } else if c == '\u{FEFF}' {
+        "a byte order mark is allowed only as the first character of a file; in a string, write it as `\\u{feff}`".to_string()
+    } else {
+        format!(
+            "a character that cannot be seen is rejected everywhere, including in strings and comments; in a string, write it as `\\u{{{:x}}}`",
+            u32::from(c)
+        )
+    };
+    Diagnostic::error(Code::E0015, message, span).note(note)
 }
 
 fn bidi_error(c: char, span: Span) -> Diagnostic {
@@ -328,12 +385,10 @@ impl Lexer<'_> {
                     self.bump();
                     self.line_break();
                 }
+                // a carriage return stands only before a line feed (2.10): the two are
+                // one line ending, and the line feed counts it
                 Some('\r') => {
                     self.bump();
-                    if self.peek() == Some('\n') {
-                        self.bump();
-                    }
-                    self.line_break();
                 }
                 Some(c) if c.is_whitespace() => {
                     return Err(self.err(
@@ -1028,16 +1083,8 @@ impl Lexer<'_> {
                         }
                     }
                 }
-                Some(c) if c.is_control() && c != '\t' => {
-                    return Err(self.err(
-                        Code::E0012,
-                        format!(
-                            "control character {} in a string literal: write it as an escape",
-                            char_name(c)
-                        ),
-                        start,
-                    ));
-                }
+                // Of the control characters only the tab can be here: the line endings are
+                // taken above, and the others never reach the lexer (`hidden_character`).
                 Some(c) => out.push(c),
             }
         }

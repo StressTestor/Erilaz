@@ -62,21 +62,18 @@ pub struct SourceFile {
 }
 
 impl SourceFile {
-    /// Index the lines of a text. LF, CRLF and a bare CR each end one line.
+    /// Index the lines of a text. LF and CRLF each end one line, as in a source file
+    /// (SPEC 2.1). A carriage return alone ends none: it is an error there, and the
+    /// diagnostic shows the line with what stands on both sides of it.
     pub fn new(name: &str, text: &str) -> Rc<SourceFile> {
         let mut line_starts = vec![0u32];
         for (i, c) in text.char_indices() {
-            match c {
-                '\n' => line_starts.push(next_offset(i)),
-                // In CRLF the CR ends the line; the LF that follows starts none.
-                '\r' if text.as_bytes().get(i.saturating_add(1)) != Some(&b'\n') => {
-                    line_starts.push(next_offset(i));
-                }
-                _ => {}
+            if c == '\n' {
+                line_starts.push(next_offset(i));
             }
         }
         // A file that ends with a line ending has no empty line after it.
-        let ends_with_break = text.ends_with(['\n', '\r']);
+        let ends_with_break = text.ends_with('\n');
         if ends_with_break
             && line_starts.last() == Some(&u32::try_from(text.len()).unwrap_or(u32::MAX))
         {
@@ -107,7 +104,10 @@ impl SourceFile {
         let start = self.line_start(line);
         let end = self.line_start(line.saturating_add(1));
         let slice = self.text.get(start..end).unwrap_or("");
-        slice.trim_end_matches(['\n', '\r'])
+        slice
+            .strip_suffix("\r\n")
+            .or_else(|| slice.strip_suffix('\n'))
+            .unwrap_or(slice)
     }
 
     /// The line a byte offset is on. Lines are counted from 1.
@@ -169,20 +169,38 @@ mod tests {
     }
 
     #[test]
-    fn lines_are_indexed_for_lf_crlf_and_cr() {
-        let f = SourceFile::new("a", "one\ntwo\r\nthree\rfour");
-        assert_eq!(f.line_count(), 4);
+    fn lines_are_indexed_for_lf_and_crlf() {
+        let f = SourceFile::new("a", "one\ntwo\r\nthree\r\n\r\nfive");
+        assert_eq!(f.line_count(), 5);
         assert_eq!(f.line_text(1), "one");
         assert_eq!(f.line_text(2), "two");
         assert_eq!(f.line_text(3), "three");
-        assert_eq!(f.line_text(4), "four");
+        assert_eq!(f.line_text(4), "");
+        assert_eq!(f.line_text(5), "five");
         assert_eq!(f.pos(0), Pos { line: 1, col: 1 });
         assert_eq!(f.pos(3), Pos { line: 1, col: 4 });
         assert_eq!(f.pos(4), Pos { line: 2, col: 1 });
         assert_eq!(f.pos(8), Pos { line: 2, col: 5 });
         assert_eq!(f.pos(9), Pos { line: 3, col: 1 });
         assert_eq!(f.pos(10), Pos { line: 3, col: 2 });
+        assert_eq!(f.pos(18), Pos { line: 5, col: 1 });
         assert_eq!(f.line_text(99), "");
+    }
+
+    #[test]
+    fn a_carriage_return_alone_ends_no_line() {
+        // SPEC 2.1: it is no line ending. The line keeps what stands on both sides of
+        // it, so that a diagnostic can show what a terminal would have written over.
+        let f = SourceFile::new("a", "one\nthree\rfour\nlast\r");
+        assert_eq!(f.line_count(), 3);
+        assert_eq!(f.line_text(2), "three\rfour");
+        assert_eq!(f.pos(9), Pos { line: 2, col: 6 });
+        assert_eq!(f.pos(10), Pos { line: 2, col: 7 });
+        // `three` is five columns and the escaped carriage return is two
+        assert_eq!(f.echo_col(10), 5 + 2 + 1);
+        // at the end of the file it is still part of its line, and is shown
+        assert_eq!(f.line_text(3), "last\r");
+        assert_eq!(f.pos(19), Pos { line: 3, col: 5 });
     }
 
     #[test]

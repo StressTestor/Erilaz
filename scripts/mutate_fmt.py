@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """Validation of the formatter's tests by mutation.
 
-Each mutation breaks one rule of the layout, of the walk of the tree or of the alphabet
-table. The suite must fail for every one of them: a test that passes on a broken rule
+Each mutation breaks one rule of the layout, of the walk of the tree, of the alphabet
+table or of the lexer's rule on characters that cannot be seen. The name of the script
+is that of its first subject, the formatter. The suite must fail for every one of them: a test that passes on a broken rule
 proves nothing about the rule (DECISIONS.md, Testing).
 
 The repository is never changed. The script copies the workspace to a directory of its
@@ -30,13 +31,18 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DOC = "crates/erilaz-fmt/src/doc.rs"
 PRINTER = "crates/erilaz-fmt/src/printer.rs"
 RUNES = "crates/erilaz-core/src/runes.rs"
+DIAG = "crates/erilaz-core/src/diag.rs"
+SPAN = "crates/erilaz-core/src/span.rs"
+LEXER = "crates/erilaz-lexer/src/lib.rs"
 
-# The tests, the fastest first. The run of a mutation stops at the first that fails.
+# The tests, in the order of the build, the long ones last. The run of a mutation stops at
+# the first that fails.
 COMMANDS = [
     ["cargo", "test", "-q", "-p", "erilaz-core"],
+    ["cargo", "test", "-q", "-p", "erilaz-lexer"],
     ["cargo", "test", "-q", "-p", "erilaz-fmt", "--lib"],
     ["cargo", "test", "-q", "-p", "erilaz-fmt", "--test", "fmt_tests"],
-    ["cargo", "test", "-q", "-p", "erilaz-lexer", "-p", "erilaz-syntax"],
+    ["cargo", "test", "-q", "-p", "erilaz-syntax"],
     ["cargo", "test", "-q", "-p", "erilaz-fmt", "--test", "fmt_props"],
     ["cargo", "test", "-q", "-p", "erilaz-fmt", "--test", "fmt_comments"],
 ]
@@ -220,6 +226,55 @@ MUTATIONS = [
         "    if !text.is_empty() {\n        text.push('\\n');\n    }\n    Ok(text)",
         "    if !text.is_empty() {\n        text.push(' ');\n        text.pop();\n    }\n    Ok(text)",
     ),
+    # ---- what cannot be seen (diag.rs, span.rs, the lexer) ------------------------------
+    (
+        "a zero-width space is allowed in source",
+        DIAG,
+        "            | '\\u{200B}'..='\\u{200F}'\n            | '\\u{2028}'..='\\u{202E}'",
+        "            | '\\u{200C}'..='\\u{200F}'\n            | '\\u{2028}'..='\\u{202E}'",
+    ),
+    (
+        "the code points reserved for invisible characters are allowed in source",
+        DIAG,
+        "            | '\\u{E0000}'..='\\u{E0FFF}'\n    )\n}\n\n/// Is this a formatting character?",
+        "            | '\\u{E0001}'\n            | '\\u{E0020}'..='\\u{E007F}'\n    )\n}\n\n/// Is this a formatting character?",
+    ),
+    (
+        "an echo escapes the control and format characters only",
+        DIAG,
+        "            c if is_hidden(c) || is_format(c) => {",
+        "            c if c.is_control() || is_format(c) => {",
+    ),
+    (
+        "the source is not searched for what cannot be seen",
+        LEXER,
+        "    if let Some((at, c)) = hidden_character(text) {",
+        "    if let Some((at, c)) = hidden_character(\"\") {",
+    ),
+    (
+        "a carriage return alone is allowed in source",
+        LEXER,
+        "            '\\r' => matches!(chars.peek(), Some((_, '\\n'))),",
+        "            '\\r' => true,",
+    ),
+    (
+        "a byte order mark is allowed anywhere in source",
+        LEXER,
+        "            '\\u{FEFF}' => at == 0,",
+        "            '\\u{FEFF}' => true,",
+    ),
+    (
+        "a bidirectional control has the code of the other invisible characters",
+        LEXER,
+        "    if is_bidi_control(c) {\n        return bidi_error(c, span);\n    }",
+        "    if false {\n        return bidi_error(c, span);\n    }",
+    ),
+    (
+        "a carriage return alone ends a line of a diagnostic",
+        SPAN,
+        "            if c == '\\n' {\n                line_starts.push(next_offset(i));",
+        "            if c == '\\n' || c == '\\r' {\n                line_starts.push(next_offset(i));",
+    ),
     # ---- the alphabet table (runes.rs) --------------------------------------------------
     (
         "the rune of `sowilo` is its look-alike, U+16B8",
@@ -276,7 +331,8 @@ def copy_tree(tree):
     if os.path.isdir(tree):
         shutil.rmtree(tree)
     os.makedirs(tree)
-    for name in ["Cargo.toml", "Cargo.lock", "rust-toolchain.toml"]:
+    # SPEC.md is part of the build: the tests of erilaz-core hold the code to its tables
+    for name in ["Cargo.toml", "Cargo.lock", "rust-toolchain.toml", "SPEC.md"]:
         shutil.copyfile(os.path.join(ROOT, name), os.path.join(tree, name))
     shutil.copytree(
         os.path.join(ROOT, "crates"),

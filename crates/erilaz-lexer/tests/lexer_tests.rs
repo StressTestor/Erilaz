@@ -1,7 +1,8 @@
 //! Every rule of SPEC.md section 2.
 
+use erilaz_core::diag::{is_bidi_control, is_hidden};
 use erilaz_core::runes::{Keyword, keys_to_runes};
-use erilaz_core::{Code, Diagnostic};
+use erilaz_core::{Code, Diagnostic, Span};
 use erilaz_lexer::{Comment, Token, TokenKind, lex};
 
 /// The rune spelling of an ASCII-typed name.
@@ -338,7 +339,7 @@ fn malformed_strings_are_e0012() {
     for src in [
         "\"abc",
         "\"abc\ndef\"",
-        "\"abc\r\"",
+        "\"abc\r\ndef\"",
         "\"\\q\"",
         "\"\\'\"",
         "\"\\u\"",
@@ -347,7 +348,6 @@ fn malformed_strings_are_e0012() {
         "\"\\u{D800}\"",
         "\"\\u{1234567}\"",
         "\"\\u{xy}\"",
-        "\"a\u{1b}b\"",
         "`never closed",
     ] {
         let d = error_str(src);
@@ -466,14 +466,10 @@ fn unexpected_characters_are_e0003() {
         "^",
         "\u{00A0}",
         "\u{3000}",
-        "\\x\u{FEFF}(",
-        "\\x\u{FEFF}",
     ] {
         let d = error_str(src);
         assert_eq!(d.code, Code::E0003, "{src:?}: {}", d.message);
     }
-    // a byte order mark is allowed once, at the start
-    assert_eq!(kinds("\u{FEFF}\\x"), vec![id("x")]);
 }
 
 #[test]
@@ -497,6 +493,221 @@ fn bidirectional_controls_are_rejected_everywhere() {
     }
     // a bidi control written as a string escape is not in the source
     assert_eq!(kinds("\"\\u{202E}\""), vec![str_tok("\u{202E}")]);
+}
+
+/// Every character a reader cannot see (SPEC 2.10). The set itself is tested against the
+/// table of the spec in `erilaz-core`.
+fn hidden_characters() -> Vec<char> {
+    (0..=0x0010_FFFF_u32)
+        .filter_map(char::from_u32)
+        .filter(|c| is_hidden(*c))
+        .collect()
+}
+
+/// The places of a source file a character can stand in, each with the byte offset the
+/// character has there.
+fn places(c: char) -> Vec<(&'static str, String, usize)> {
+    vec![
+        ("alone", format!("{c}"), 0),
+        ("between two tokens", format!("\\xx {c} \\yy"), 4),
+        ("inside a name", format!("\\x{c}x"), 2),
+        ("after the last token", format!("\\xx;\n{c}"), 5),
+        ("in a string", format!("\"a{c}b\""), 2),
+        ("in a raw string", format!("`a{c}b`"), 2),
+        ("in a line comment", format!("# a{c}b\n\\xx"), 3),
+        ("in a block comment", format!("/* a{c}b */ \\xx"), 4),
+        ("in a nested block comment", format!("/* /* {c} */ */"), 6),
+        ("after a lexical error", format!("\"never closed\n{c}"), 14),
+        ("in a string, after an escape", format!("\"\\n{c}\""), 3),
+    ]
+}
+
+#[test]
+fn a_character_that_cannot_be_seen_is_rejected_wherever_it_stands() {
+    let hidden = hidden_characters();
+    // the count of SPEC 2.10: no range of the table is lost on the way here
+    assert_eq!(hidden.len(), 4260);
+    let mut tried = 0;
+    for c in hidden {
+        // the tab and the line feed are allowed; the carriage return and the byte order
+        // mark have a place each, and a test each below
+        if matches!(c, '\t' | '\n' | '\r' | '\u{FEFF}') {
+            continue;
+        }
+        let code = if is_bidi_control(c) {
+            Code::E0002
+        } else {
+            Code::E0015
+        };
+        for (place, src, at) in places(c) {
+            let d = error_str(&src);
+            assert_eq!(
+                d.code,
+                code,
+                "U+{:04X} {place}: {}",
+                u32::from(c),
+                d.message
+            );
+            assert!(
+                d.message.contains(&format!("U+{:04X}", u32::from(c))),
+                "U+{:04X} {place}: {}",
+                u32::from(c),
+                d.message
+            );
+            // the diagnostic points at the character itself, not at what it stands in
+            assert_eq!(
+                d.span,
+                Span::new(at, at + c.len_utf8()),
+                "U+{:04X} {place}",
+                u32::from(c)
+            );
+            tried += 1;
+        }
+    }
+    assert_eq!(tried, (4260 - 4) * 11);
+}
+
+#[test]
+fn a_character_that_cannot_be_seen_is_written_as_an_escape_in_a_string() {
+    // in the source it is six visible characters, and in the string it is itself
+    for c in [
+        '\u{200B}',
+        '\u{200D}',
+        '\u{FE0F}',
+        '\u{E0041}',
+        '\u{1B}',
+        '\u{2028}',
+        '\u{FEFF}',
+    ] {
+        let src = format!("\"a\\u{{{:x}}}b\"", u32::from(c));
+        assert_eq!(kinds(&src), vec![str_tok(&format!("a{c}b"))], "{src}");
+    }
+    assert_eq!(kinds("\"\\0\\r\""), vec![str_tok("\0\r")]);
+    // and the diagnostic says so, with the escape of the character it found
+    let d = error_str("\"a\u{200B}b\"");
+    assert!(
+        d.notes.iter().any(|n| n.contains("`\\u{200b}`")),
+        "{:?}",
+        d.notes
+    );
+    let d = error_str("# \u{E0041}");
+    assert!(
+        d.notes.iter().any(|n| n.contains("`\\u{e0041}`")),
+        "{:?}",
+        d.notes
+    );
+}
+
+#[test]
+fn what_can_be_seen_is_allowed_in_strings_and_comments() {
+    // letters of other scripts, a combining mark, an emoji without a variation selector,
+    // a no-break space, a visible format character (U+0600), and the tab
+    let seen = "\u{e9}\u{436}\u{6f22}\u{5d0}\u{301}\u{1F600}\u{A0}\u{3000}\u{600}\t";
+    for c in seen.chars() {
+        assert!(!is_hidden(c) || c == '\t', "U+{:04X}", u32::from(c));
+    }
+    assert_eq!(kinds(&format!("\"{seen}\"")), vec![str_tok(seen)]);
+    assert_eq!(kinds(&format!("`{seen}`")), vec![str_tok(seen)]);
+    let t = tokens(&format!("# {seen}\n/* {seen} */ \\xx"));
+    assert_eq!(t[0].lead.len(), 2);
+    assert_eq!(t[0].lead[0].text.as_ref(), format!("# {seen}"));
+    assert_eq!(t[0].lead[1].text.as_ref(), format!("/* {seen} */"));
+}
+
+#[test]
+fn a_carriage_return_stands_only_before_a_line_feed() {
+    // CRLF is a line ending wherever a line may end
+    assert_eq!(kinds("\\xx\r\n\\yy"), vec![id("xx"), id("yy")]);
+    assert_eq!(kinds("`a\r\nb`"), vec![str_tok("a\r\nb")]);
+    assert_eq!(
+        tokens("/* a\r\nb */ \\xx")[0].lead[0].text.as_ref(),
+        "/* a\r\nb */"
+    );
+    // alone it is no line ending: a terminal writes what follows it over what precedes it
+    for (src, at) in [
+        ("\\xx\r\\yy", 3),
+        ("\\xx;\r", 4),
+        ("\r", 0),
+        ("\\xx; # harmless\r\\yy();", 15),
+        ("/* a\rb */", 4),
+        ("`a\rb`", 2),
+        ("\"a\rb\"", 2),
+        ("\\xx\r\r\n", 3),
+        ("\\xx\n\r", 4),
+    ] {
+        let d = error_str(src);
+        assert_eq!(d.code, Code::E0015, "{src:?}: {}", d.message);
+        assert!(
+            d.message.contains("carriage return"),
+            "{src:?}: {}",
+            d.message
+        );
+        assert_eq!(d.span, Span::new(at, at + 1), "{src:?}");
+        assert!(
+            d.notes
+                .iter()
+                .any(|n| n.contains("a line ends with a line feed"))
+        );
+    }
+}
+
+#[test]
+fn the_diagnostic_of_a_carriage_return_shows_what_stands_behind_it() {
+    // On a terminal this file reads `# nothing to see` followed by blanks: the comment is
+    // written over the statement before it. The diagnostic shows the line as it is.
+    let src = "\\exit(1);\r# nothing to see                    \n";
+    let d = error_str(src);
+    assert_eq!(d.code, Code::E0015);
+    let file = erilaz_core::SourceFile::new("a.erz", src);
+    let shown = erilaz_core::diag::render(&file, &[d]);
+    assert!(shown.contains("\\exit(1);\\r# nothing to see"), "{shown}");
+    assert!(!shown.contains('\r'), "{shown:?}");
+    assert!(shown.contains("a.erz:1:10"), "{shown}");
+}
+
+#[test]
+fn a_byte_order_mark_stands_only_at_the_start_of_the_file() {
+    assert_eq!(kinds("\u{FEFF}\\x"), vec![id("x")]);
+    assert_eq!(kinds("\u{FEFF}"), vec![]);
+    for (src, at) in [
+        ("\\x\u{FEFF}(", 2),
+        ("\\x\u{FEFF}", 2),
+        ("\u{FEFF}\u{FEFF}\\x", 3),
+        (" \u{FEFF}\\x", 1),
+        ("\"\u{FEFF}\"", 1),
+        ("# \u{FEFF}", 2),
+    ] {
+        let d = error_str(src);
+        assert_eq!(d.code, Code::E0015, "{src:?}: {}", d.message);
+        assert!(d.message.contains("U+FEFF"), "{src:?}: {}", d.message);
+        assert_eq!(d.span, Span::new(at, at + 3), "{src:?}");
+        assert!(
+            d.notes
+                .iter()
+                .any(|n| n.contains("only as the first character"))
+        );
+    }
+}
+
+#[test]
+fn the_tab_and_the_line_feed_are_the_control_characters_of_a_source_file() {
+    assert_eq!(
+        kinds("\\xx\t\\yy\n\\xa"),
+        vec![id("xx"), id("yy"), id("xa")]
+    );
+    assert_eq!(kinds("\"a\tb\""), vec![str_tok("a\tb")]);
+    assert_eq!(kinds("`a\tb\nd`"), vec![str_tok("a\tb\nd")]);
+    assert_eq!(tokens("#\ta\n/*\tb\n*/ \\xx")[0].lead.len(), 2);
+    // every other one is rejected, in a string as anywhere: `\u{1b}` begins the escape
+    // sequences of a terminal, and a string was the one place the lexer refused it before
+    let d = error_str("\"a\u{1b}[2Jb\"");
+    assert_eq!(d.code, Code::E0015);
+    assert!(
+        d.message.contains("control character U+001B"),
+        "{}",
+        d.message
+    );
+    assert_eq!(d.span, Span::new(2, 3));
 }
 
 #[test]

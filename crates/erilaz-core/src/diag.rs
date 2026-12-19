@@ -38,6 +38,8 @@ impl Code {
     pub const E0013: Code = Code(13);
     /// Source file too large.
     pub const E0014: Code = Code(14);
+    /// A character in source that its reader cannot see.
+    pub const E0015: Code = Code(15);
     /// Unexpected token.
     pub const E1001: Code = Code(1001);
     /// Nesting too deep.
@@ -115,6 +117,7 @@ impl Code {
         Code::E0012,
         Code::E0013,
         Code::E0014,
+        Code::E0015,
         Code::E1001,
         Code::E1002,
         Code::E1004,
@@ -243,7 +246,44 @@ pub fn is_bidi_control(c: char) -> bool {
     matches!(c, '\u{061C}' | '\u{200E}' | '\u{200F}' | '\u{202A}'..='\u{202E}' | '\u{2066}'..='\u{2069}')
 }
 
-/// Is this an invisible formatting character, such as a zero-width space?
+/// Is this a character a reader cannot see? They are rejected in source (SPEC 2.10),
+/// where the tab, the line endings and a byte order mark at the start are the only ones
+/// with a place.
+///
+/// The set is that of the Unicode Character Database, the same in versions 16.0 and
+/// 17.0: the control characters (general category Cc), the format characters (Cf) that
+/// are not marks written before a number (Prepended_Concatenation_Mark, which are seen),
+/// the line and paragraph separators (Zl, Zp), and every Default_Ignorable_Code_Point,
+/// the reserved ones among them. `scripts/hidden_set.py` derives it from the database.
+/// The table of SPEC.md section 2.10 is tested against this function.
+pub fn is_hidden(c: char) -> bool {
+    matches!(
+        c,
+        '\u{0000}'..='\u{001F}'
+            | '\u{007F}'..='\u{009F}'
+            | '\u{00AD}'
+            | '\u{034F}'
+            | '\u{061C}'
+            | '\u{115F}'..='\u{1160}'
+            | '\u{17B4}'..='\u{17B5}'
+            | '\u{180B}'..='\u{180F}'
+            | '\u{200B}'..='\u{200F}'
+            | '\u{2028}'..='\u{202E}'
+            | '\u{2060}'..='\u{206F}'
+            | '\u{3164}'
+            | '\u{FE00}'..='\u{FE0F}'
+            | '\u{FEFF}'
+            | '\u{FFA0}'
+            | '\u{FFF0}'..='\u{FFFB}'
+            | '\u{13430}'..='\u{1343F}'
+            | '\u{1BCA0}'..='\u{1BCA3}'
+            | '\u{1D173}'..='\u{1D17A}'
+            | '\u{E0000}'..='\u{E0FFF}'
+    )
+}
+
+/// Is this a formatting character? Most cannot be seen; the marks written before a
+/// number can, and an echo escapes those as well.
 fn is_format(c: char) -> bool {
     matches!(
         c,
@@ -280,7 +320,7 @@ pub fn escape_for_echo(s: &str) -> String {
             '\t' => out.push_str("\\t"),
             '\n' => out.push_str("\\n"),
             '\r' => out.push_str("\\r"),
-            c if c.is_control() || is_format(c) => {
+            c if is_hidden(c) || is_format(c) => {
                 out.push_str(&format!("\\u{{{:x}}}", u32::from(c)));
             }
             c => out.push(c),
@@ -426,7 +466,7 @@ mod tests {
         let mut sorted = Code::ALL.to_vec();
         sorted.sort();
         assert_eq!(sorted, Code::ALL);
-        assert_eq!(Code::ALL.len(), 44);
+        assert_eq!(Code::ALL.len(), 45);
     }
 
     #[test]
@@ -441,6 +481,82 @@ mod tests {
         assert!(is_bidi_control('\u{200E}'));
         assert!(!is_bidi_control('a'));
         assert_eq!(char_name('\u{16AC}'), "U+16AC");
+    }
+
+    /// A section of SPEC.md, from its heading to the next heading of the same level.
+    fn spec_section(heading: &str) -> &'static str {
+        let spec = include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/../../SPEC.md"));
+        let at = spec
+            .find(heading)
+            .unwrap_or_else(|| panic!("SPEC.md has no heading {heading:?}"));
+        let rest = &spec[at + heading.len()..];
+        let level = heading.split(' ').next().unwrap_or("##");
+        let end = rest.find(&format!("\n{level} ")).unwrap_or(rest.len());
+        &rest[..end]
+    }
+
+    #[test]
+    fn the_codes_are_those_of_the_table_of_spec_md() {
+        // SPEC.md 15.2: a row is `| E0001 | lex | … |`
+        let listed: Vec<String> = spec_section("### 15.2 Codes")
+            .lines()
+            .filter_map(|line| line.strip_prefix("| E"))
+            .map(|rest| format!("E{}", rest.split(' ').next().unwrap_or("")))
+            .collect();
+        let ours: Vec<String> = Code::ALL.iter().map(Code::to_string).collect();
+        assert_eq!(listed, ours);
+    }
+
+    #[test]
+    fn the_hidden_characters_are_those_of_the_table_of_spec_md() {
+        // SPEC.md 2.10: a row is `| U+00AD | … |` or `| U+200B to U+200F | … |`
+        let mut listed: Vec<(u32, u32)> = Vec::new();
+        for line in spec_section("### 2.10 ").lines() {
+            let Some(rest) = line.strip_prefix("| U+") else {
+                continue;
+            };
+            let cell = rest.split('|').next().unwrap_or("").trim();
+            let mut ends = cell.split(" to U+");
+            let first = u32::from_str_radix(ends.next().unwrap_or(""), 16).unwrap();
+            let last = ends
+                .next()
+                .map_or(first, |s| u32::from_str_radix(s, 16).unwrap());
+            assert!(first <= last, "U+{first:04X} to U+{last:04X}");
+            if let Some((_, before)) = listed.last() {
+                assert!(*before < first, "the rows ascend: U+{first:04X}");
+            }
+            listed.push((first, last));
+        }
+        assert_eq!(listed.len(), 20, "the rows of the table");
+        let mut count = 0;
+        for cp in 0..=0x0010_FFFF_u32 {
+            let Some(c) = char::from_u32(cp) else {
+                continue;
+            };
+            let in_table = listed.iter().any(|(a, b)| (*a..=*b).contains(&cp));
+            assert_eq!(is_hidden(c), in_table, "U+{cp:04X}");
+            count += usize::from(in_table);
+            // a bidirectional control is one of them, with a code of its own
+            assert!(!is_bidi_control(c) || in_table, "U+{cp:04X}");
+        }
+        assert_eq!(count, 4260);
+    }
+
+    #[test]
+    fn an_echo_shows_no_hidden_character() {
+        for c in (0..=0x0010_FFFF_u32).filter_map(char::from_u32) {
+            let echoed = escape_for_echo(&format!("a{c}b"));
+            assert!(
+                !echoed.chars().any(is_hidden),
+                "U+{:04X}: {echoed:?}",
+                u32::from(c)
+            );
+            if !is_hidden(c) && !is_format(c) {
+                assert_eq!(echoed, format!("a{c}b"));
+            }
+        }
+        assert_eq!(escape_for_echo("\u{fe0f}\u{e0041}"), "\\u{fe0f}\\u{e0041}");
+        assert_eq!(escape_for_echo("\u{2028}"), "\\u{2028}");
     }
 
     #[test]

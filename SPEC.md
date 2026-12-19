@@ -22,8 +22,8 @@ interpret**. A program that fails any of the first three stages never runs.
 
 A source file is UTF-8. Invalid UTF-8 is error E0001 and names the first bad byte. A
 single U+FEFF byte order mark is allowed at the start of a file and is ignored. Line
-endings are LF, CRLF, or a bare CR. A source file may be at most `max_source_bytes`
-bytes (E0014).
+endings are LF or CRLF. A carriage return that no line feed follows is E0015 (2.10). A
+source file may be at most `max_source_bytes` bytes (E0014).
 
 ### 2.2 Whitespace and comments
 
@@ -125,10 +125,12 @@ followed by a field access.
 A string literal is `"` … `"` with these escapes: `\\`, `\"`, `\n`, `\t`, `\r`, `\0`
 and `\u{hex}` with one to six hex digits. `\u{...}` may not name a surrogate or a value
 above U+10FFFF. Any other escape is E0012. A string may not contain a bare line ending
-or a control character other than tab; write `\n` instead.
+(E0012); write `\n` instead. Of the control characters only the tab may stand in a
+string as itself, and no character that cannot be seen may (2.10): each is written as
+an escape, `\u{1b}` or `\u{200d}`, which a reader sees.
 
 A raw string is `` ` `` … `` ` ``. It has no escapes and may span lines. It may not
-contain a backtick.
+contain a backtick. It has no way to hold a character that 2.10 rejects.
 
 A `Str` is UTF-8 text. Lengths and indices count code points.
 
@@ -145,12 +147,62 @@ All operators and delimiters are ASCII:
 position (`|| body`). `|` alone is only a closure delimiter. Any other ASCII character
 is E0003.
 
-### 2.10 Unicode controls
+### 2.10 Characters that cannot be seen
 
-A bidirectional control character anywhere in a source file, including inside a string
-or a comment, is error E0002. The rejected codepoints are U+061C, U+200E, U+200F,
-U+202A to U+202E and U+2066 to U+2069. When a tool echoes source or input in a
-diagnostic it prints each control or format character as `\u{hex}`, so a deceptive
+Nothing in a source file is invisible to its reader. A character of the table below is
+an error wherever it stands: between tokens, in a name, in a string, in a raw string and
+in a comment. The whole file is checked before any token is read, and the diagnostic
+points at the character.
+
+Four of them have a place. The tab (U+0009) and the line feed (U+000A) stand anywhere.
+The carriage return (U+000D) stands only before a line feed, as the two are one line
+ending: alone it sends a terminal back to the start of the line, where what follows it
+is written over what came before. The byte order mark (U+FEFF) stands only as the first
+character of the file.
+
+| Code points | What they are |
+|---|---|
+| U+0000 to U+001F | the control characters; the tab and the line endings have their place |
+| U+007F to U+009F | delete, and the second set of control characters |
+| U+00AD | soft hyphen |
+| U+034F | combining grapheme joiner |
+| U+061C | Arabic letter mark, a bidirectional control |
+| U+115F to U+1160 | Hangul fillers |
+| U+17B4 to U+17B5 | Khmer inherent vowels |
+| U+180B to U+180F | Mongolian variation selectors and vowel separator |
+| U+200B to U+200F | zero-width space, non-joiner and joiner; two bidirectional marks |
+| U+2028 to U+202E | line separator, paragraph separator; five bidirectional controls |
+| U+2060 to U+206F | word joiner and invisible operators; four bidirectional isolates; deprecated format characters |
+| U+3164 | Hangul filler |
+| U+FE00 to U+FE0F | variation selectors |
+| U+FEFF | byte order mark; it has its place at the start of the file |
+| U+FFA0 | halfwidth Hangul filler |
+| U+FFF0 to U+FFFB | reserved, and the interlinear annotation characters |
+| U+13430 to U+1343F | Egyptian hieroglyph format controls |
+| U+1BCA0 to U+1BCA3 | shorthand format controls |
+| U+1D173 to U+1D17A | musical format controls |
+| U+E0000 to U+E0FFF | tag characters, variation selectors, and reserved |
+
+The table is normative and tested against the code. It is the set the Unicode Character
+Database gives, the same in versions 16.0 and 17.0, for: the control characters (general
+category Cc); the format characters (Cf) other than the marks written before a number
+(Prepended_Concatenation_Mark, such as U+0600, which are seen); the line and paragraph
+separators (Zl, Zp); and every Default_Ignorable_Code_Point, with the code points
+reserved for more of them. It is 4,260 code points.
+
+* A **bidirectional control** is E0002: U+061C, U+200E, U+200F, U+202A to U+202E and
+  U+2066 to U+2069. It can make code read differently from how it runs.
+* Any other character of the table is E0015.
+* In a string each of them is written as an escape: `"\u{200d}"` is a string of one
+  zero-width joiner, and its reader sees that it is. A raw string and a comment have no
+  escapes, and so cannot hold one. An emoji that needs a variation selector or a joiner,
+  and the zero-width non-joiner of Persian, are written with escapes for that reason.
+* The rule is about what cannot be seen, not about what looks like something else. A
+  no-break space in a string, and a Cyrillic letter that looks like a Latin one, are
+  seen, and are allowed. Between tokens such a space is E0003 (2.2).
+
+When a tool echoes source or input in a diagnostic it prints each of these characters
+as `\u{hex}`, and the tab and the line endings as `\t`, `\n` and `\r`, so a deceptive
 character cannot be printed invisibly.
 
 ## 3. Token table (normative)
@@ -926,6 +978,7 @@ were given on the command line.
 | E0012 | lex | malformed string literal |
 | E0013 | lex | unterminated block comment |
 | E0014 | lex | source file too large |
+| E0015 | lex | a character in source that cannot be seen |
 | E1001 | parse | unexpected token |
 | E1002 | parse | nesting too deep |
 | E1004 | parse | invalid assignment target |
