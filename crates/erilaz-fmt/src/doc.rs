@@ -2,11 +2,13 @@
 //!
 //! A document is text, spaces and line breaks in groups. A group is first tried on one
 //! line. It is broken only when that line would be too long, or when something inside it
-//! must break, such as a comment that ends its line. A leading group is kinder: it is
-//! broken only when what comes before its first line that must break is too long, so that
-//! `laukaz x = |a| { … };` keeps its `=` on the line. The decision depends on nothing but
-//! the document and the columns written so far, so a document is always rendered to the
-//! same text.
+//! must break, such as a comment that ends its line. A leading group is kinder: what must
+//! break inside it does not break it, so that `laukaz x = |a| { … };` keeps its `=` on the
+//! line. It is broken only when a line that holds one of its own line breaks is too long:
+//! the line up to its first break, and, for a chain whose operand brings a break of its
+//! own, the line its operators stand on below. The decision depends on nothing but the
+//! document and the columns written so far, so a document is always rendered to the same
+//! text.
 //!
 //! Width is counted in the rune form, in both modes of the formatter: a piece carries the
 //! number of columns its rune spelling takes, also when ASCII is written.
@@ -94,8 +96,8 @@ pub(crate) enum Doc {
     Concat(Vec<Doc>),
     /// Tried on one line first, and broken whole when one line is impossible.
     Group(Box<Doc>),
-    /// Tried on one line first, and broken only when the line up to its first line that
-    /// must break is too long.
+    /// Tried on one line first, and broken only when a line that holds one of its own
+    /// line breaks is too long: the line up to its first break, or one below it.
     Lead(Box<Doc>),
     /// What is inside starts `n` columns further right after each of its line breaks.
     Nest(usize, Box<Doc>),
@@ -217,6 +219,7 @@ fn significant<'a>(
                         doc: part,
                         indent: item.indent,
                         mode: item.mode,
+                        direct: item.direct,
                     });
                 }
             }
@@ -395,6 +398,10 @@ struct Item<'a> {
     doc: &'a Doc,
     indent: usize,
     mode: Mode,
+    /// In a measurement: is it a part of the group measured itself, and of no group
+    /// inside it? The line breaks of such parts are the group's own. Unused in the
+    /// rendering.
+    direct: bool,
 }
 
 /// Write the document into lines of at most `width` columns.
@@ -407,6 +414,7 @@ pub(crate) fn render(doc: &Doc, width: usize) -> String {
         doc,
         indent: 0,
         mode: Mode::Broken,
+        direct: false,
     }];
     while let Some(item) = stack.pop() {
         match item.doc {
@@ -434,6 +442,7 @@ pub(crate) fn render(doc: &Doc, width: usize) -> String {
                     doc: inner,
                     indent: item.indent,
                     mode: item.mode,
+                    direct: false,
                 });
             }
             Doc::Concat(parts) => {
@@ -442,6 +451,7 @@ pub(crate) fn render(doc: &Doc, width: usize) -> String {
                         doc: part,
                         indent: item.indent,
                         mode: item.mode,
+                        direct: false,
                     });
                 }
             }
@@ -449,6 +459,7 @@ pub(crate) fn render(doc: &Doc, width: usize) -> String {
                 doc: inner,
                 indent: item.indent.saturating_add(*n),
                 mode: item.mode,
+                direct: false,
             }),
             Doc::NestIfBroken(n, inner) => stack.push(Item {
                 doc: inner,
@@ -457,6 +468,7 @@ pub(crate) fn render(doc: &Doc, width: usize) -> String {
                     Mode::Flat => item.indent,
                 },
                 mode: item.mode,
+                direct: false,
             }),
             Doc::Group(inner) => {
                 // the verdicts cached belong to one line only
@@ -470,6 +482,7 @@ pub(crate) fn render(doc: &Doc, width: usize) -> String {
                     doc: inner,
                     indent: item.indent,
                     mode,
+                    direct: false,
                 });
             }
             Doc::Lead(inner) => {
@@ -484,6 +497,7 @@ pub(crate) fn render(doc: &Doc, width: usize) -> String {
                     doc: inner,
                     indent: item.indent,
                     mode,
+                    direct: false,
                 });
             }
         }
@@ -502,7 +516,11 @@ pub(crate) fn render(doc: &Doc, width: usize) -> String {
 /// already has, up to the end of the line.
 ///
 /// A gap counts for two columns, which is one more than it is after an opening bracket:
-/// at the edge of the width a line may break for that column.
+/// at the edge of the width a line may break for that column. Neither a gap nor a space
+/// makes a line too long by itself. The line may end with it, by a break that a group
+/// further on brings, and then it is not written: what is written after it decides. A
+/// space that decided broke a line once and not the next time, when the same break was
+/// found written down.
 ///
 /// A comment that ends its line takes no room: the measurement stops before it, and the
 /// line is as long as the comment makes it. Such a comment can be neither moved nor
@@ -510,12 +528,21 @@ pub(crate) fn render(doc: &Doc, width: usize) -> String {
 /// counted, a line would break for it once and not the next time. The last comment of a
 /// file, with nothing after it, ends its line the same way.
 ///
-/// A leading group is measured up to its first break only (`to_first_break`): what must
-/// break inside it does not break it. A break that comes before any code of the group is
-/// on the line, as the line break before a comment that opens its line, is not that
-/// break: the line of the group begins after it, at the indentation. A group inside is
-/// measured the same way, from where it stands, so that the measurement says exactly
-/// what the rendering will do.
+/// A leading group (`to_first_break`) is not broken by what must break inside it. It is
+/// measured up to its first break, and that line decides as the line of any group does.
+/// A break that comes before any code of the group is on the line, as the line break
+/// before a comment that opens its line, is not that break: the line of the group begins
+/// after it, at the indentation.
+///
+/// When line breaks of the group itself are still to come after that first break, as the
+/// operators of a chain whose first operand brings a break of its own, the measurement
+/// goes on over the lines below, to the end of the last line the group has a part on. A
+/// line that holds one of the group's own breaks and is too long breaks the group, as
+/// the first one does: else such a line would never be broken, however long. A line that
+/// holds none of them decides nothing, since no break of the group would shorten it.
+///
+/// A group inside is measured the same way, from where it stands, so that the
+/// measurement says exactly what the rendering will do.
 fn fits(
     out: &Out,
     stack: &[Item],
@@ -537,6 +564,7 @@ fn fits(
         doc: group,
         indent,
         mode: Mode::Flat,
+        direct: true,
     }];
     let mut next = stack.len();
     // while the items come from the group itself, a break that is written is the group's
@@ -544,6 +572,16 @@ fn fits(
     // is any code of the group on the line yet? A break before any of it is does not
     // end the line of a leading group: the line begins after it.
     let mut written = false;
+    // is the group over, and what follows it being read?
+    let mut past = false;
+    // A leading group measured past its first break: is the line measured one below the
+    // first, does one of the group's own line breaks stand on it, and is it too long
+    // already, before any of them is met?
+    let mut below = false;
+    let mut breaks_here = false;
+    let mut too_long = false;
+    // no line break of the group itself is left in what remains of it: once so, always
+    let mut none_ahead = !to_first_break;
     loop {
         let (item, from_stack) = if let Some(item) = probe.pop() {
             (item, false)
@@ -558,8 +596,27 @@ fn fits(
         };
         if from_stack {
             own = false;
+            past = true;
         }
         let mode = item.mode;
+        // one of the line breaks of the group itself, were it this
+        let direct = item.direct && !past;
+        // is something written by this item? Only that can make the line too long
+        let mut text = false;
+        // Where a line ends after code of the group: does the measurement of a leading
+        // group go on below? It does while the group is not over and has a line break
+        // of its own still to come.
+        let mut goes_on = |probe: &[Item]| -> bool {
+            if none_ahead || past {
+                return false;
+            }
+            if own_break_ahead(probe) {
+                true
+            } else {
+                none_ahead = true;
+                false
+            }
+        };
         match item.doc {
             Doc::Nothing => {}
             Doc::Text(piece) => {
@@ -568,9 +625,28 @@ fn fits(
                     if !own && !written {
                         continue;
                     }
+                    if goes_on(&probe) {
+                        // A comment that ends its line takes no room, and the break
+                        // after it begins the next line. A text over several lines
+                        // leaves its last line on the one measured next.
+                        if piece.multiline {
+                            below = true;
+                            breaks_here = false;
+                            too_long = false;
+                            col = piece.cols;
+                            fresh = 0;
+                            if piece.text.ends_with('\n') {
+                                col = 0;
+                                fresh = 1;
+                            }
+                            spaces = 0;
+                        }
+                        continue;
+                    }
                     return !own;
                 }
                 col = col.saturating_add(piece.cols);
+                text = true;
                 fresh = 0;
                 spaces = 0;
                 let end = piece.text.trim_end_matches(' ');
@@ -595,13 +671,34 @@ fn fits(
                         spaces = 0;
                         continue;
                     }
+                    if goes_on(&probe) {
+                        below = true;
+                        breaks_here = false;
+                        too_long = false;
+                        col = item.indent;
+                        fresh = 1;
+                        spaces = 0;
+                        continue;
+                    }
                     return !own;
                 }
                 if the_line_ends(&probe, stack, next) {
                     if !own && !written {
                         continue;
                     }
+                    if goes_on(&probe) {
+                        // not written: the comment and its break come next
+                        continue;
+                    }
                     return !own;
+                }
+                // one of the group's own breaks, on a line below its first: the line is
+                // the group's to shorten, and it is too long already
+                if matches!(item.doc, Doc::Line) && direct && below {
+                    if too_long {
+                        return false;
+                    }
+                    breaks_here = true;
                 }
                 if spaces == 0 {
                     col = col.saturating_add(1);
@@ -611,7 +708,22 @@ fn fits(
             }
             Doc::SoftLine => {
                 if mode == Mode::Broken {
+                    if written && goes_on(&probe) {
+                        below = true;
+                        breaks_here = false;
+                        too_long = false;
+                        col = item.indent;
+                        fresh = 1;
+                        spaces = 0;
+                        continue;
+                    }
                     return !own;
+                }
+                if direct && below {
+                    if too_long {
+                        return false;
+                    }
+                    breaks_here = true;
                 }
             }
             Doc::Gap => {
@@ -621,6 +733,10 @@ fn fits(
                 // written, with the gap. Does it not fit, the group breaks before it,
                 // and the comment goes to the line below with what follows it after it.
                 if the_line_ends(&probe, stack, next) && (own || written) {
+                    if goes_on(&probe) {
+                        // not written into the measure: the comment and its break follow
+                        continue;
+                    }
                     return !own;
                 }
                 // none at the start of a line, one after an opening bracket, two before
@@ -643,6 +759,13 @@ fn fits(
                     col = indent;
                     fresh = *n;
                     spaces = 0;
+                } else if goes_on(&probe) {
+                    below = true;
+                    breaks_here = false;
+                    too_long = false;
+                    col = item.indent;
+                    fresh = *n;
+                    spaces = 0;
                 } else {
                     return !own;
                 }
@@ -651,6 +774,7 @@ fn fits(
             Doc::TrailingComma => {
                 if mode == Mode::Broken {
                     col = col.saturating_sub(usize::from(spaces)).saturating_add(1);
+                    text = true;
                     spaces = 0;
                     bracket = false;
                 }
@@ -665,6 +789,7 @@ fn fits(
                     doc: inner,
                     indent: item.indent,
                     mode,
+                    direct: item.direct,
                 })
             }
             Doc::Concat(parts) => {
@@ -673,6 +798,7 @@ fn fits(
                         doc: part,
                         indent: item.indent,
                         mode,
+                        direct: item.direct,
                     });
                 }
             }
@@ -680,6 +806,7 @@ fn fits(
                 doc: inner,
                 indent: item.indent.saturating_add(*n),
                 mode,
+                direct: item.direct,
             }),
             // a group inside is tried as it will be when it is written: by the same
             // measurement, from here, with what follows it
@@ -716,18 +843,59 @@ fn fits(
                         flat
                     }
                 };
+                // the line breaks inside are that group's, not those of the one measured
                 probe.push(Item {
                     doc: inner,
                     indent: item.indent,
                     mode: if flat { Mode::Flat } else { Mode::Broken },
+                    direct: false,
                 });
             }
         }
-        if col > width {
-            return false;
+        // A line is too long when something is written past the width. A space or a gap
+        // may stand there: the line may end with it, and then it is not written. Whether
+        // the line ends there is not always known where the space is met, since a group
+        // after it may bring the break; so a space never decides, and what is written
+        // after it on the line does.
+        if text && col > width {
+            // The first line of the group decides at once. A line below it decides only
+            // when one of the group's own breaks stands on it: here, or further on.
+            if !below || breaks_here {
+                return false;
+            }
+            too_long = true;
         }
     }
     true
+}
+
+/// Is a line break of the group itself still to come in what is left of it? `probe`
+/// holds what is left, the next part last. The breaks inside a group within it are that
+/// group's own and do not count.
+fn own_break_ahead(probe: &[Item]) -> bool {
+    let mut left: Vec<&Doc> = probe
+        .iter()
+        .filter(|item| item.direct)
+        .map(|item| item.doc)
+        .collect();
+    while let Some(doc) = left.pop() {
+        match doc {
+            Doc::Line | Doc::SoftLine => return true,
+            Doc::Concat(parts) => left.extend(parts.iter()),
+            Doc::Nest(_, inner) | Doc::NestIfBroken(_, inner) | Doc::Close(inner) => {
+                left.push(inner);
+            }
+            Doc::Nothing
+            | Doc::Text(_)
+            | Doc::Space
+            | Doc::Gap
+            | Doc::Newlines(_)
+            | Doc::Group(_)
+            | Doc::Lead(_)
+            | Doc::TrailingComma => {}
+        }
+    }
+    false
 }
 
 #[cfg(test)]
@@ -1448,5 +1616,120 @@ mod tests {
             at(&doc, 9),
             "xx [\n    (\n        1,\n        2,\n    ),\n]"
         );
+    }
+
+    #[test]
+    fn a_space_the_line_ends_with_is_not_measured_whatever_brings_the_break() {
+        // `aaaabbbbbb` is ten columns: the list fits a width of ten exactly
+        let list = || {
+            Doc::group(vec![
+                Doc::text("aaaa"),
+                Doc::soft_line(),
+                Doc::text("bbbbbb"),
+            ])
+        };
+        // A comment in the middle of the line and the token after it, which takes the line
+        // below when the two do not fit. The break is the one of that group: nothing
+        // before the group says that the line ends after the comment.
+        let parted = Doc::lead(vec![
+            Doc::gap(),
+            Doc::comment("/* c */"),
+            Doc::line(),
+            Doc::text("{"),
+        ]);
+        // What the next formatting finds: the comment ends its line.
+        let ends = Doc::concat(vec![
+            Doc::gap(),
+            Doc::comment("/* c */"),
+            Doc::newlines(1),
+            Doc::text("{"),
+        ]);
+        // Either way the line of the list ends after `bbbbbb`, in the tenth column: the
+        // space before the comment is taken back by the break, and the comment takes no
+        // room. The list is measured the same both times, and written the same.
+        for after in [parted, ends] {
+            let doc = Doc::concat(vec![list(), Doc::space(), after]);
+            assert_eq!(at(&doc, 10), "aaaabbbbbb  /* c */\n{");
+            assert_eq!(at(&doc, 9), "aaaa\nbbbbbb  /* c */\n{");
+        }
+        // a space with text after it on the line is measured as ever
+        let doc = Doc::concat(vec![list(), Doc::space(), Doc::text("{")]);
+        assert_eq!(at(&doc, 12), "aaaabbbbbb {");
+        assert_eq!(at(&doc, 11), "aaaa\nbbbbbb {");
+    }
+
+    #[test]
+    fn a_leading_group_is_measured_on_every_line_its_own_breaks_stand_on() {
+        // A chain whose first operand brings a line break of its own. The operators
+        // stand on the line the operand ends on, and that line is measured as the first
+        // one is: the chain breaks when it is too long.
+        let chain = |first: Doc| {
+            Doc::lead(vec![
+                first,
+                Doc::nest(
+                    4,
+                    vec![
+                        Doc::space(),
+                        Doc::text("+"),
+                        Doc::line(),
+                        Doc::text("bbbb"),
+                        Doc::space(),
+                        Doc::text("+"),
+                        Doc::line(),
+                        Doc::text("cccc"),
+                    ],
+                ),
+            ])
+        };
+        let list = || Doc::concat(vec![Doc::text("["), Doc::newlines(1), Doc::text("]")]);
+        // `] + bbbb + cccc` is fifteen columns
+        assert_eq!(at(&chain(list()), 15), "[\n] + bbbb + cccc");
+        assert_eq!(at(&chain(list()), 14), "[\n] +\n    bbbb +\n    cccc");
+        // what follows the group on its last line counts there too
+        let doc = Doc::concat(vec![chain(list()), Doc::text(";")]);
+        assert_eq!(at(&doc, 16), "[\n] + bbbb + cccc;");
+        assert_eq!(at(&doc, 15), "[\n] +\n    bbbb +\n    cccc;");
+        // A line that holds none of the breaks of the group does not break it, however
+        // long: no break of the group would shorten it.
+        let long = || {
+            Doc::concat(vec![
+                Doc::text("["),
+                Doc::newlines(1),
+                Doc::text("xxxxxxxxxxxxxxxxxxxx"),
+                Doc::newlines(1),
+                Doc::text("]"),
+            ])
+        };
+        assert_eq!(
+            at(&chain(long()), 15),
+            "[\nxxxxxxxxxxxxxxxxxxxx\n] + bbbb + cccc"
+        );
+        // A line that is too long before the first break of the group on it: the group
+        // takes every break it has there all the same.
+        let ends_long = || {
+            Doc::concat(vec![
+                Doc::text("["),
+                Doc::newlines(1),
+                Doc::text("xxxxxxxxxxxxxxxxxxxx]"),
+            ])
+        };
+        assert_eq!(
+            at(&chain(ends_long()), 15),
+            "[\nxxxxxxxxxxxxxxxxxxxx] +\n    bbbb +\n    cccc"
+        );
+        // the value after `=`: its one break stands before all of its lines, and the
+        // lines below the first never break it
+        let value = Doc::concat(vec![
+            Doc::text("x ="),
+            Doc::lead(vec![
+                Doc::line(),
+                Doc::text("{"),
+                Doc::newlines(1),
+                Doc::text("yyyyyyyyyyyyyyyyyyyy"),
+                Doc::newlines(1),
+                Doc::text("};"),
+            ]),
+        ]);
+        assert_eq!(at(&value, 15), "x = {\nyyyyyyyyyyyyyyyyyyyy\n};");
     }
 }

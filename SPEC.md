@@ -1007,9 +1007,13 @@ directory; `target` and `.git` are skipped. Files are rewritten only when they c
   source has one. The fields of a struct and the variants of an enum are written one to a
   line. A block is broken, unless it is empty. The operators of a chain stand at the end
   of their line and the operands start the next ones, unless a comment that ends the line
-  comes between an operand and its operator. The value of a binding, an assignment, an
-  arm or an entry of a map stands after its `=`, `=>` or `:` when the line fits, and on
-  the line below, indented, when it does not. At most one blank line is kept.
+  comes between an operand and its operator. A chain is broken when a line its operators
+  stand on is too long: its first line, or the line on which an operand ends that brings
+  line breaks of its own, as a block does, or a list that cannot stand on one line. The
+  lines such an operand fills by itself do not break the chain. The value of a binding,
+  an assignment, an arm or an entry of a map stands after its `=`, `=>` or `:` when the
+  line fits, and on the line below, indented, when it does not. At most one blank line is
+  kept.
 * **Comments.** A comment keeps its bytes and, as far as the width allows, its place. A
   comment that ends its line keeps doing so. One in the middle of a line stays there
   while what follows it fits after it; when it does not, what follows goes to the line
@@ -1022,7 +1026,7 @@ directory; `target` and `.git` are skipped. Files are rewritten only when they c
   written, and the last expression of a REPL entry gets none.
 * A file that does not parse is reported with its diagnostic and is not touched.
 * **Properties, tested on 2,000 generated programs, each in runes and in ASCII, and on
-  195 fixed programs, the examples of sections 4 and 6 to 8 among them:** formatting is
+  203 fixed programs, the examples of sections 4 and 6 to 8 among them:** formatting is
   idempotent in either mode; `fmt --ascii` then `fmt`
   returns the canonical file, and `fmt` then `fmt --ascii` the ASCII form; both spellings
   of one program format to the same text; string and comment bytes are unchanged, and so

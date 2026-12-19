@@ -793,6 +793,54 @@ const GOLDEN: &[(&str, &str)] = &[
     ("(\\aa + \\bb /* c */) - \\kk;", "\\aa + \\bb  /* c */ - \\kk;\n"),
     ("\\aa - (\\bb /* c */) + \\kk;", "\\aa - \\bb  /* c */ + \\kk;\n"),
 
+    // What a search of 1,000,000 generated programs found, each cut down to its cause.
+    //
+    // A line of exactly the width, then a comment in the middle of the line with a token
+    // after it. The token takes the line below the comment, so the comment ends the line
+    // and takes no room, and neither does the space before it: the parameters fit. They
+    // were broken for that space once, and not the next time, when the comment was found
+    // ending its line. In runes the first line is 100 columns up to the return type.
+    (
+        "laukaz _ = |\\dddddddddddddddddddd, \\oooooooooooooooooooo, \\zzzzzzzzzzzzzzzzzzzz, \\wwwwwwwwwwwwwwwwwww| -> \\int/* a comment that is long enough to leave no room for the brace after it */ { };",
+        "laukaz _ = |\\dddddddddddddddddddd, \\oooooooooooooooooooo, \\zzzzzzzzzzzzzzzzzzzz, \\wwwwwwwwwwwwwwwwwww| -> \\int  /* a comment that is long enough to leave no room for the brace after it */\n{ };\n",
+    ),
+    // one column more and they do not fit
+    (
+        "laukaz _ = |\\dddddddddddddddddddd, \\oooooooooooooooooooo, \\zzzzzzzzzzzzzzzzzzzz, \\wwwwwwwwwwwwwwwwwwww| -> \\int/* a comment that is long enough to leave no room for the brace after it */ { };",
+        "laukaz _ = |\n    \\dddddddddddddddddddd,\n    \\oooooooooooooooooooo,\n    \\zzzzzzzzzzzzzzzzzzzz,\n    \\wwwwwwwwwwwwwwwwwwww,| -> \\int  /* a comment that is long enough to leave no room for the brace after it */\n{ };\n",
+    ),
+    // A chain whose first operand brings a line break of its own: the operators stand on
+    // the line that operand ends on, and that line is measured too. It was not: a chain
+    // was measured up to its first line break only, and what came after it stayed on one
+    // line whatever its length. Here the break is a comment between `!` and its operand.
+    (
+        "laukaz _ = ! # c\n\"x*y # not a comment here # not a comment here gebo\" > !\"{ } [] fff # not a comment here zzzzzzzzzzzzzz\";",
+        "laukaz _ = !  # c\n\"x*y # not a comment here # not a comment here gebo\" >\n    !\"{ } [] fff # not a comment here zzzzzzzzzzzzzz\";\n",
+    ),
+    // the break is the one of a list that a comment keeps from one line
+    (
+        "laukaz _ = [ # c\n1] + \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\" + \"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\";",
+        "laukaz _ = [\n    # c\n    1,\n] +\n    \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\" +\n    \"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\";\n",
+    ),
+    // the break is the one of a block, in the first operand and in a later one
+    (
+        "laukaz _ = \\ff(|\\xa| { 1 }) + \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\" + \"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\";",
+        "laukaz _ = \\ff(\n    |\\xa| {\n        1\n    },\n) +\n    \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\" +\n    \"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\";\n",
+    ),
+    (
+        "laukaz _ = \\aa + \\ff(|\\xa| { 1 }) + \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\" + \"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\";",
+        "laukaz _ = \\aa +\n    \\ff(\n        |\\xa| {\n            1\n        },\n    ) +\n    \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\" +\n    \"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\";\n",
+    ),
+    // a line after the break that fits is left as it is
+    (
+        "laukaz _ = [ # c\n1] + 2 + 3;",
+        "laukaz _ = [\n    # c\n    1,\n] + 2 + 3;\n",
+    ),
+    (
+        "laukaz _ = \\ff(|\\xa| { 1 }) + \\aa + \\bb;",
+        "laukaz _ = \\ff(\n    |\\xa| {\n        1\n    },\n) + \\aa + \\bb;\n",
+    ),
+
     // the examples of SPEC.md, each one as it stands there (sections 4, 6.2, 7.2, 7.5,
     // 7.4, 7.6 and 8): what the spec shows must be a program
     (

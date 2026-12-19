@@ -287,6 +287,30 @@ fn generated_programs_format_the_same_way_whatever_their_spelling_and_formatting
     });
 }
 
+/// The programs a search of 1,000,000 found a defect in (`PROGRESS.md`, round 4), by
+/// seed: formatted twice in two ways (422853, 706821, 720955, 758717, 907381), or with a
+/// line of 101 columns (634207).
+///
+/// A seed names its program only as long as the generator writes the same one for it.
+/// What each of them showed is therefore pinned by a fixed program too, cut down to its
+/// cause, in `fmt_tests.rs` and in the unit tests of `doc.rs`.
+const FOUND_BY_A_DEEPER_SEARCH: &[u64] = &[422_853, 634_207, 706_821, 720_955, 758_717, 907_381];
+
+#[test]
+fn the_programs_a_deeper_search_failed_on_keep_every_property() {
+    let mut failed = Vec::new();
+    for seed in FOUND_BY_A_DEEPER_SEARCH {
+        SEED.with(|s| s.set(*seed));
+        let ascii = progs::program(*seed, false);
+        let runes = progs::program(*seed, true);
+        let checked = std::panic::catch_unwind(|| check(*seed, &ascii, &runes));
+        if checked.is_err() {
+            failed.push(*seed);
+        }
+    }
+    assert!(failed.is_empty(), "the seeds that fail: {failed:?}");
+}
+
 #[test]
 fn an_entry_of_the_repl_formats_like_a_file() {
     // a REPL entry ends with an expression that has no `;`: its value is shown
