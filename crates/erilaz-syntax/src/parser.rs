@@ -106,6 +106,8 @@ struct Parser<'a> {
     /// The node that came out of the last pair of parentheses, if it is still the
     /// outermost node. Parentheses add no node, so this is how `(\x) = 1` is told from `\x = 1`.
     parened: Option<NodeId>,
+    /// The parentheses that made no node, with the expression each wraps.
+    parens: Vec<Paren>,
 }
 
 impl<'a> Parser<'a> {
@@ -117,6 +119,7 @@ impl<'a> Parser<'a> {
             next_id: 0,
             spans: Vec::new(),
             parened: None,
+            parens: Vec::new(),
         }
     }
 
@@ -278,10 +281,16 @@ impl<'a> Parser<'a> {
 
     fn chunk(&mut self, ctx: Ctx) -> Result<Chunk, Diagnostic> {
         let (tops, tail) = self.seq(ctx, None)?;
+        // a `(` is noted when its `)` closes it, so the inner of two nested pairs comes
+        // first: the table is sorted here, as `Chunk::parens` promises
+        let mut parens = std::mem::take(&mut self.parens);
+        parens.sort_unstable_by_key(|paren| paren.open);
+        parens.dedup_by_key(|paren| paren.open);
         Ok(Chunk {
             tops,
             tail,
             spans: std::mem::take(&mut self.spans),
+            parens,
         })
     }
 
@@ -681,7 +690,7 @@ impl<'a> Parser<'a> {
                 },
             );
             // A comparison does not chain: `a < b < c` is an error, not `a < (b < c)`.
-            if bp == BP_CMP && binary_op(self.peek()).is_some_and(|(_, next)| next == BP_CMP) {
+            if bp == bp::CMP && binary_op(self.peek()).is_some_and(|(_, next)| next == bp::CMP) {
                 return Err(self.error(
                     Code::E1001,
                     "a comparison does not chain: `a < b < c` is not an expression. Join two comparisons with `&&`".to_string(),
@@ -704,7 +713,7 @@ impl<'a> Parser<'a> {
         let start = self.span();
         self.bump();
         // unary operators bind tighter than `*` and less tightly than a postfix operator
-        let operand = self.expr_bp(BP_UNARY)?;
+        let operand = self.expr_bp(bp::UNARY)?;
         let span = start.join(self.span_of(operand.id));
         Ok(self.mk_expr(
             span,
@@ -830,6 +839,10 @@ impl<'a> Parser<'a> {
                     // A parenthesized expression is the expression itself: the tree keeps
                     // no node for the parentheses.
                     self.parened = Some(expr.id);
+                    self.parens.push(Paren {
+                        open: start.start,
+                        wraps: expr.id,
+                    });
                     return Ok(expr);
                 }
                 let ty = self.type_expr()?;
@@ -1159,35 +1172,25 @@ impl<'a> Parser<'a> {
     }
 }
 
-/// Binding powers. Higher binds tighter. All binary operators are left-associative,
-/// so the right side of an operator is parsed with one more than its own power.
-const BP_OR: u8 = 1;
-const BP_AND: u8 = 2;
-const BP_CMP: u8 = 3;
-const BP_ADD: u8 = 4;
-const BP_MUL: u8 = 5;
-/// Unary operators bind tighter than `*` and less tightly than a postfix operator.
-const BP_UNARY: u8 = 6;
-
 /// The binary operator this token is, with its binding power.
 fn binary_op(kind: &TokenKind) -> Option<(BinOp, u8)> {
     let op = match kind {
-        TokenKind::OrOr => (BinOp::Or, BP_OR),
-        TokenKind::AndAnd => (BinOp::And, BP_AND),
-        TokenKind::EqEq => (BinOp::Eq, BP_CMP),
-        TokenKind::NotEq => (BinOp::Ne, BP_CMP),
-        TokenKind::Lt => (BinOp::Lt, BP_CMP),
-        TokenKind::Le => (BinOp::Le, BP_CMP),
-        TokenKind::Gt => (BinOp::Gt, BP_CMP),
-        TokenKind::Ge => (BinOp::Ge, BP_CMP),
-        TokenKind::Plus => (BinOp::Add, BP_ADD),
-        TokenKind::Minus => (BinOp::Sub, BP_ADD),
-        TokenKind::Star => (BinOp::Mul, BP_MUL),
-        TokenKind::Slash => (BinOp::Div, BP_MUL),
-        TokenKind::Percent => (BinOp::Rem, BP_MUL),
+        TokenKind::OrOr => BinOp::Or,
+        TokenKind::AndAnd => BinOp::And,
+        TokenKind::EqEq => BinOp::Eq,
+        TokenKind::NotEq => BinOp::Ne,
+        TokenKind::Lt => BinOp::Lt,
+        TokenKind::Le => BinOp::Le,
+        TokenKind::Gt => BinOp::Gt,
+        TokenKind::Ge => BinOp::Ge,
+        TokenKind::Plus => BinOp::Add,
+        TokenKind::Minus => BinOp::Sub,
+        TokenKind::Star => BinOp::Mul,
+        TokenKind::Slash => BinOp::Div,
+        TokenKind::Percent => BinOp::Rem,
         _ => return None,
     };
-    Some(op)
+    Some((op, op.binding_power()))
 }
 
 /// A block used as an expression. It is the node of the block: one block, one node.

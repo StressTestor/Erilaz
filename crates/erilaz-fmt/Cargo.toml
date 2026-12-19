@@ -1,0 +1,10 @@
+[package]
+name = "erilaz-fmt"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+erilaz-core = { path = "../erilaz-core" }
+erilaz-lexer = { path = "../erilaz-lexer" }
+erilaz-syntax = { path = "../erilaz-syntax" }

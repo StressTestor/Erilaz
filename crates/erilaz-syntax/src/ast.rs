@@ -26,6 +26,9 @@ pub struct Chunk {
     pub tail: Option<Box<Expr>>,
     /// The byte span of each node, by id.
     pub spans: Vec<Span>,
+    /// Every pair of parentheses that made no node: `(e)` is `e`. Sorted by the `(`. The
+    /// formatter drops them and adds back only those an expression needs.
+    pub parens: Vec<Paren>,
 }
 
 impl PartialEq for Chunk {
@@ -36,7 +39,30 @@ impl PartialEq for Chunk {
     }
 }
 
+/// A pair of parentheses that made no node: `(e)` is `e`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Paren {
+    /// The byte offset of its `(`.
+    pub open: u32,
+    /// The node inside it: everything between the parentheses is that expression.
+    pub wraps: NodeId,
+}
+
 impl Chunk {
+    /// Is the `(` at this byte offset one that made no node?
+    pub fn is_redundant_paren(&self, offset: u32) -> bool {
+        self.redundant_paren(offset).is_some()
+    }
+
+    /// The node that the pair of parentheses opening at this byte offset wraps, when its
+    /// `(` made no node.
+    pub fn redundant_paren(&self, offset: u32) -> Option<NodeId> {
+        self.parens
+            .binary_search_by(|paren| paren.open.cmp(&offset))
+            .ok()
+            .and_then(|at| self.parens.get(at).map(|paren| paren.wraps))
+    }
+
     /// The span of a node. A foreign id gives an empty span.
     pub fn span(&self, id: NodeId) -> Span {
         self.spans.get(id.0 as usize).copied().unwrap_or_default()
@@ -353,6 +379,16 @@ pub enum UnOp {
     Not,
 }
 
+impl UnOp {
+    /// How the operator is written.
+    pub fn text(self) -> &'static str {
+        match self {
+            UnOp::Neg => "-",
+            UnOp::Not => "!",
+        }
+    }
+}
+
 /// A binary operator.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum BinOp {
@@ -382,6 +418,64 @@ pub enum BinOp {
     Div,
     /// `%`
     Rem,
+}
+
+/// Binding powers of the binary operators, from the loosest to the tightest.
+pub mod bp {
+    /// `||`
+    pub const OR: u8 = 1;
+    /// `&&`
+    pub const AND: u8 = 2;
+    /// `==` `!=` `<` `<=` `>` `>=`, which do not chain
+    pub const CMP: u8 = 3;
+    /// `+` `-`
+    pub const ADD: u8 = 4;
+    /// `*` `/` `%`
+    pub const MUL: u8 = 5;
+    /// unary `-` and `!`, which are right-associative among themselves
+    pub const UNARY: u8 = 6;
+    /// call, index and field
+    pub const POSTFIX: u8 = 7;
+}
+
+impl BinOp {
+    /// How tightly the operator binds. Higher is tighter. Unary operators bind tighter
+    /// than any of these, and postfix operators tighter still. The parser and the
+    /// formatter share this table.
+    pub fn binding_power(self) -> u8 {
+        match self {
+            BinOp::Or => bp::OR,
+            BinOp::And => bp::AND,
+            BinOp::Eq | BinOp::Ne | BinOp::Lt | BinOp::Le | BinOp::Gt | BinOp::Ge => bp::CMP,
+            BinOp::Add | BinOp::Sub => bp::ADD,
+            BinOp::Mul | BinOp::Div | BinOp::Rem => bp::MUL,
+        }
+    }
+
+    /// Do two operators of this kind chain up in one line, as `a + b - c` does? All do,
+    /// except the comparisons: `a < b == c` is not an expression.
+    pub fn chains(self) -> bool {
+        self.binding_power() != bp::CMP
+    }
+
+    /// How the operator is written.
+    pub fn text(self) -> &'static str {
+        match self {
+            BinOp::Or => "||",
+            BinOp::And => "&&",
+            BinOp::Eq => "==",
+            BinOp::Ne => "!=",
+            BinOp::Lt => "<",
+            BinOp::Le => "<=",
+            BinOp::Gt => ">",
+            BinOp::Ge => ">=",
+            BinOp::Add => "+",
+            BinOp::Sub => "-",
+            BinOp::Mul => "*",
+            BinOp::Div => "/",
+            BinOp::Rem => "%",
+        }
+    }
 }
 
 /// A closure: `|x: T| -> U body`.

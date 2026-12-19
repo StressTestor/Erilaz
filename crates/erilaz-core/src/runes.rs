@@ -217,7 +217,7 @@ pub const ELDER: [Rune; 24] = [
         kw: None,
     },
     Rune {
-        ch: 'ᚸ',
+        ch: 'ᛊ',
         alias: "sowilo",
         key: 's',
         kw: Some(Keyword::Struct),
@@ -425,6 +425,54 @@ mod tests {
             assert_eq!(rune_key(a.ch), Some(a.key));
             assert_eq!(key_rune(a.key), Some(a.ch));
             assert_eq!(elder_by_alias(a.alias), Some(a));
+        }
+    }
+
+    #[test]
+    fn each_rune_is_the_one_spec_md_names_by_code_point() {
+        // The table of SPEC.md section 3, by its column of code points: the rune, the
+        // alias and the escape key of each row. A glyph that looks like another one in
+        // a font is no evidence; the code point is.
+        let spec: [(char, &str, char); 24] = [
+            ('\u{16A0}', "fehu", 'f'),
+            ('\u{16A2}', "uruz", 'u'),
+            ('\u{16A6}', "thurisaz", 'x'),
+            ('\u{16A8}', "ansuz", 'a'),
+            ('\u{16B1}', "raido", 'r'),
+            ('\u{16B2}', "kauna", 'k'),
+            ('\u{16B7}', "gebo", 'g'),
+            ('\u{16B9}', "wunjo", 'w'),
+            ('\u{16BA}', "haglaz", 'h'),
+            ('\u{16BE}', "naudiz", 'n'),
+            ('\u{16C1}', "isaz", 'i'),
+            ('\u{16C3}', "jeran", 'j'),
+            ('\u{16C7}', "iwaz", 'y'),
+            ('\u{16C8}', "pertho", 'p'),
+            ('\u{16C9}', "algiz", 'z'),
+            ('\u{16CA}', "sowilo", 's'),
+            ('\u{16CF}', "tiwaz", 't'),
+            ('\u{16D2}', "berkanan", 'b'),
+            ('\u{16D6}', "ehwaz", 'e'),
+            ('\u{16D7}', "mannaz", 'm'),
+            ('\u{16DA}', "laukaz", 'l'),
+            ('\u{16DC}', "ingwaz", 'q'),
+            ('\u{16DE}', "dagaz", 'd'),
+            ('\u{16DF}', "othalan", 'o'),
+        ];
+        for (ch, alias, key) in spec {
+            assert_eq!(key_rune(key), Some(ch), "the rune of key {key:?}");
+            assert_eq!(rune_key(ch), Some(key), "the key of {alias}");
+            let entry = elder_by_alias(alias).unwrap_or_else(|| panic!("no rune is {alias}"));
+            assert_eq!(entry.ch, ch, "the rune of {alias}");
+        }
+        // the sixteen digit runes, by value
+        let digits: [char; 16] = [
+            '\u{16A0}', '\u{16A2}', '\u{16A6}', '\u{16AC}', '\u{16B1}', '\u{16B4}', '\u{16BC}',
+            '\u{16BE}', '\u{16C1}', '\u{16C5}', '\u{16CB}', '\u{16CF}', '\u{16D2}', '\u{16D8}',
+            '\u{16DA}', '\u{16E6}',
+        ];
+        for (value, ch) in digits.into_iter().enumerate() {
+            assert_eq!(younger_value(ch), Some(value as u8), "the digit {ch}");
         }
     }
 

@@ -108,7 +108,7 @@ Rules:
   (an Elder rune that is not a Younger digit), is E0009.
 * A number may not be followed by a letter, `_` or rune. `12abc` is E0009.
 * An `Int` is a 64-bit signed integer. A literal that does not fit is E0010. There is no
-  literal for the minimum value; use `min_int()`. Negative values are written with the
+  literal for the minimum value; use `\min_int()`. Negative values are written with the
   unary `-` operator.
 
 ### 2.7 Float literals
@@ -177,7 +177,7 @@ bound.
 | ᛇ | U+16C7 | `iwaz` | `y` | — | reserved |
 | ᛈ | U+16C8 | `pertho` | `p` | — | reserved |
 | ᛉ | U+16C9 | `algiz` | `z` | — | reserved |
-| ᚸ | U+16CA | `sowilo` | `s` | `struct` | struct declaration |
+| ᛊ | U+16CA | `sowilo` | `s` | `struct` | struct declaration |
 | ᛏ | U+16CF | `tiwaz` | `t` | `true` | Boolean true |
 | ᛒ | U+16D2 | `berkanan` | `b` | `break` | leave the innermost loop |
 | ᛖ | U+16D6 | `ehwaz` | `e` | `else` | conditional alternative |
@@ -300,8 +300,8 @@ Constraints the EBNF does not show:
   an assignment always ends with `;`, except as the last statement of a REPL entry.
 * A block-form expression that is the last thing in a block, with no `;`, is the value of
   the block. With `;` its value is dropped.
-* `raido x ingwaz e { … }` is a for-each loop. `raido x { … }` is a while loop whose
-  condition is the variable `x`. `ingwaz` (in) is a keyword, so the two cannot be
+* `raido \x ingwaz \e { … }` is a for-each loop. `raido \x { … }` is a while loop whose
+  condition is the variable `\x`. `ingwaz` (in) is a keyword, so the two cannot be
   confused.
 * The operand of `gebo` (return) is present when the next token can begin an expression.
 * `ehwaz` (else) is followed by a block or by another `isaz`, by nothing else.
@@ -352,7 +352,7 @@ name is also its constructor.
   The built-in type names may not be redefined.
 * Field names are unique inside a struct. Enum variant names are unique in the whole
   value namespace, because variants are written without qualification.
-* `_` is a wildcard. `let _ = e;` evaluates `e` and drops the value.
+* `_` is a wildcard. `laukaz _ = e;` evaluates `e` and drops the value.
 * In the REPL, each entry is a new outer scope: a later entry may redefine a name, and
   the new definition applies to later entries only.
 
@@ -369,25 +369,21 @@ name is also its constructor.
 | `Unit` | `\unit` or `()` | ᚢᚾᛁᛏ | the only value is `()` |
 | `List<T>` | `\list<T>` | ᛚᛁᛊᛏ | ordered, indexed from 0 |
 | `Map<K, V>` | `\map<K, V>` | ᛗᚨᛈ | keys in insertion order; `K` is `Int`, `Str` or `Bool` |
-| `Option<T>` | `\option<T>` | ᛟᛈᛏᛁᛟᚾ | `none` or `some(value)` |
-| `Result<T, E>` | `\result<T, E>` | ᚱᛖᛊᚢᛚᛏ | `ok(value)` or `err(error)` |
+| `Option<T>` | `\option<T>` | ᛟᛈᛏᛁᛟᚾ | `\none` or `\some(value)` |
+| `Result<T, E>` | `\result<T, E>` | ᚱᛖᛊᚢᛚᛏ | `\ok(value)` or `\err(error)` |
 | `Json` | `\json` | ᛃᛊᛟᚾ | free-form JSON (section 12) |
 | `(A, B) -> R` | `(A, B) -> R` | | function type |
 
-`Option` and `Result` are built-in enums. `none`, `some`, `ok` and `err` are their
+`Option` and `Result` are built-in enums. `\none`, `\some`, `\ok` and `\err` are their
 variants and behave exactly like the variants of a user enum. There is no null. There is
 no `any`.
 
 ### 6.2 User types
 
 ```erz
-sowilo \point { x: \int, y: \int }         (* construct with \point(3, 4) *)
-ansuz \hue { \red, \green, \blue }         (* unit variants *)
-ansuz \shape { \dot, \box(\int, \int), \ring(\float) }   (* variants with payloads *)
-erz
-struct \point { x: \int, y: \int }          (* construct with \point(3, 4) *)
-enum \hue { \red, \green, \blue }            (* unit variants *)
-enum \shape { \dot, \box(\int, \int), \ring(\float) }   (* variants with payloads *)
+sowilo \point { \xx: \int, \yy: \int }   /* construct with \point(3, 4) */
+ansuz \hue { \red, \green, \blue }   /* unit variants */
+ansuz \shape { \dot, \box(\int, \int), \ring(\float) }   /* variants with payloads */
 ```
 
 * A struct has one constructor: its name, called with the fields in declaration order.
@@ -427,16 +423,16 @@ context expects; in *infer* mode it computes a type.
 * The expected type flows into: both branches of an `isaz`, every arm of a `mannaz`, the
   value of a block, the operand of `gebo`, each argument of a call, and the body of a
   closure.
-* The built-in parametric types introduce type variables. `some(1)` is
+* The built-in parametric types introduce type variables. `\some(1)` is
   `Option<Int>`; `[a, b]` is `List<T>` with `T` taken from the first element and the
   other elements checked against it.
 * Two types that must agree are **unified**. Unification fails with E2003 when two
   different concrete types meet, and with E2003 when a type would contain itself
   (a binding `xs = [xs]`).
 * A type variable that is still unknown when its statement is complete is E2006. This
-  happens for `none`, `[]`, `{}` and a closure parameter without an annotation when no
+  happens for `\none`, `[]`, `{}` and a closure parameter without an annotation when no
   context supplies the type. Annotate the binding, or ascribe the expression:
-  `(none: \option<\int>)`.
+  `(\none: \option<\int>)`.
 * Equality of types is exact. There is no subtyping and no conversion between `Int` and
   `Float`.
 
@@ -488,10 +484,10 @@ name. The type of `e` must be the type of the place.
 
 ### 7.5 Closures
 
-A closure is a function value: `|x: Int| x * 2`, `|a, b| { a + b }`, `|| 1`.
+A closure is a function value: `|\xx: \int| \xx * 2`, `|\aa, \bb| { \aa + \bb }`, `|| 1`.
 
 * Each parameter has an annotated type, or takes its type from the function type the
-  context expects, as an argument of `map` or the right side of an annotated binding.
+  context expects, as an argument of `\map` or the right side of an annotated binding.
   Otherwise it is E2006.
 * The return type is the type of the body, unless declared with `->`.
 * Closures capture by value (section 10).
@@ -501,7 +497,7 @@ A closure is a function value: `|x: Int| x * 2`, `|a, b| { a + b }`, `|| 1`.
 `x.f(a)` is a call of `f` with `x` as its first argument, unless the type of `x` is a
 struct with a field `f`, in which case the field's value is called. So any function whose
 first parameter matches a value can be written as a method of that value:
-`xs.\length()` is `\length(xs)`. Name resolution is the ordinary one: a local binding
+`\xs.\length()` is `\length(\xs)`. Name resolution is the ordinary one: a local binding
 named `f` shadows a top-level `f`.
 
 ### 7.7 Control expressions
@@ -520,14 +516,14 @@ type `()`.
 
 ### 7.8 Diverging built-ins
 
-`exit` is declared to return `never`.
+`\exit` is declared to return `never`.
 
 ## 8. Patterns and match
 
 ```erz
-mannaz n {
+mannaz \nn {
     0 => \zero(),
-    \some(k) => k,
+    \some(\kk) => \kk,
     \red => 1,
     _ => 2,
 }
@@ -569,10 +565,10 @@ Rules:
 * An assignment evaluates its right side first, then the path of the place from the root
   outward, then stores.
 * `mannaz` evaluates its scrutinee once.
-* `raido x ingwaz e { … }` evaluates `e` once and iterates over that value: the elements
-  of a list, the code points of a string, or the keys of a map. Each iteration binds `x`
-  afresh.
-* `raido c { … }` tests `c` before every iteration. `raido { … }` ends with `berkanan`.
+* `raido \x ingwaz \e { … }` evaluates `\e` once and iterates over that value: the
+  elements of a list, the code points of a string, or the keys of a map. Each iteration
+  binds `\x` afresh.
+* `raido \c { … }` tests `\c` before every iteration. `raido { … }` ends with `berkanan`.
   Every loop evaluates to `()`.
 * A function ends at its tail value or at `gebo`.
 * A loop over a mutable binding iterates the value it saw at the start, because values
@@ -585,13 +581,13 @@ Nothing of the kind can be caught.
 
 | Error | Code |
 |---|---|
-| Integer overflow or underflow in `+`, `-`, `*`, unary `-`, `/` or `abs` | E3001 |
+| Integer overflow or underflow in `+`, `-`, `*`, unary `-`, `/` or `\abs` | E3001 |
 | Integer division or remainder by zero | E3002 |
 | List index out of range; map key absent in `m[k]` | E3003 |
-| `unwrap` or `must` on `none` or `err` | E3004 |
+| `\unwrap` or `\must` on `\none` or `\err` | E3004 |
 | More nested calls than `max_call_depth`, or more nested evaluations than `max_eval_depth` | E3005 |
-| A string, list or map larger than its limit; `range` longer than `max_list_len` | E3006 |
-| A bad argument: `insert` or `segment` outside the list, `to_int` of a NaN, infinite or out-of-range float, a byte outside 0 to 255, an empty `split` or `rewrite` separator, a duplicate key in a map literal | E3007 |
+| A string, list or map larger than its limit; `\range` longer than `max_list_len` | E3006 |
+| A bad argument: `\insert` or `\segment` outside the list, `\to_int` of a NaN, infinite or out-of-range float, a byte outside 0 to 255, an empty `\split` or `\rewrite` separator, a duplicate key in a map literal | E3007 |
 | stdout or stderr could not be written | E3008 |
 
 Floating point follows IEEE 754: `1.0 / 0.0` is `inf` and `0.0 / 0.0` is `NaN`. They
@@ -600,7 +596,7 @@ are not errors.
 ### 9.2 Integer arithmetic
 
 `/` truncates toward zero. `%` takes the sign of the left operand, and
-`min_int() % -1` is `0`. Nothing wraps silently.
+`\min_int() % -1` is `0`. Nothing wraps silently.
 
 ## 10. Values, mutation and display
 
@@ -623,11 +619,11 @@ read-only inside the closure.
 
 **Reference cycles cannot be built.** A value is never a pointer into another value, and
 every change copies first, so a list can never come to contain itself. A program that
-tries, `xs.push(xs)`, stores a snapshot of the old list. No cycle collector is needed.
+tries, `\xs.\push(\xs)`, stores a snapshot of the old list. No cycle collector is needed.
 
 ### 10.4 Display
 
-`str(x)` and the REPL print values in this form. Identifiers and Boolean literals are
+`\str(\x)` and the REPL print values in this form. Identifiers and Boolean literals are
 printed with runes, or in ASCII form when the REPL is in `:ascii` mode.
 
 | Value | Display |
@@ -640,7 +636,7 @@ printed with runes, or in ASCII form when the REPL is in `:ascii` mode.
 | `List` | `[a, b, c]`, `[]` |
 | `Map` | `{k: v, k: v}`, `{}` |
 | struct | `Name(field, field)` |
-| enum value | `variant`, `variant(payload)`; so `none`, `some(1)`, `ok(1)`, `err("boom")` |
+| enum value | `variant`, `variant(payload)`; so `\none`, `\some(1)`, `\ok(1)`, `\err("boom")` |
 | function, closure, built-in | `<function name>`, `<closure>`, `<builtin name>` |
 | `Json` | compact JSON text |
 
@@ -665,7 +661,7 @@ says so.
 | `\println` | ᛈᚱᛁᚾᛏᛚᚾ | `(s: Str) -> Unit` | none | Writes `s` and a newline to stdout. |
 | `\eprint` | ᛖᛈᚱᛁᚾᛏ | `(s: Str) -> Unit` | none | Writes `s` to stderr without a newline. |
 | `\eprintln` | ᛖᛈᚱᛁᚾᛏᛚᚾ | `(s: Str) -> Unit` | none | Writes `s` and a newline to stderr. |
-| `\read_line` | ᚱᛖᚨᛞ_ᛚᛁᚾᛖ | `() -> Result<Option<Str>, Str>` | none | Reads one line from stdin without its line ending. `ok(none)` is end of input. |
+| `\read_line` | ᚱᛖᚨᛞ_ᛚᛁᚾᛖ | `() -> Result<Option<Str>, Str>` | none | Reads one line from stdin without its line ending. `\ok(\none)` is end of input. |
 | `\read_all` | ᚱᛖᚨᛞ_ᚨᛚᛚ | `() -> Result<Str, Str>` | none | Reads all of stdin as UTF-8 text. |
 | `\args` | ᚨᚱᚷᛊ | `() -> List<Str>` | none | Arguments given after the script path on the command line. |
 | `\exit` | ᛖᚦᛁᛏ | `(code: Int) -> Never` | none | Ends the process with `code` (its low 8 bits). Never returns. |
@@ -688,7 +684,7 @@ says so.
 | `\starts_with` | ᛊᛏᚨᚱᛏᛊ_ᚹᛁᛏᚺ | `(s: Str, prefix: Str) -> Bool` | none | True when `s` begins with `prefix`. |
 | `\ends_with` | ᛖᚾᛞᛊ_ᚹᛁᛏᚺ | `(s: Str, suffix: Str) -> Bool` | none | True when `s` ends with `suffix`. |
 | `\rewrite` | ᚱᛖᚹᚱᛁᛏᛖ | `(s: Str, from: Str, to: Str) -> Str` | none | Copy of `s` with every occurrence of `from` replaced by `to`. `from` must not be empty. |
-| `\find` | ᚠᛁᚾᛞ | `(s: Str, sub: Str) -> Option<Int>` | none | Code point index of the first occurrence of `sub`, or `none`. |
+| `\find` | ᚠᛁᚾᛞ | `(s: Str, sub: Str) -> Option<Int>` | none | Code point index of the first occurrence of `sub`, or `\none`. |
 | `\substring` | ᛊᚢᛒᛊᛏᚱᛁᚾᚷ | `(s: Str, start: Int, end: Int) -> Result<Str, Str>` | none | Code points from `start` to `end`. Fails when the range is not inside `s` or does not fall on code point boundaries. |
 | `\glyphs` | ᚷᛚᛇᛈᚺᛊ | `(s: Str) -> List<Str>` | none | The code points of `s`, each as a one-code-point string. |
 | `\ord` | ᛟᚱᛞ | `(s: Str) -> Result<Int, Str>` | none | The code point number of a one-code-point string. |
@@ -699,16 +695,16 @@ says so.
 | `\push` | ᛈᚢᛊᚺ | `(xs: List<a>, x: a) -> Unit` | `uruz` | Appends `x` to `xs`. |
 | `\pop` | ᛈᛟᛈ | `(xs: List<a>) -> Option<a>` | `uruz` | Removes and returns the last element. |
 | `\insert` | ᛁᚾᛊᛖᚱᛏ | `(xs: List<a>, i: Int, x: a) -> Unit` | `uruz` | Inserts `x` at index `i`. `i` must be from 0 to the length. |
-| `\take` | ᛏᚨᚲᛖ | `(xs: List<a>, i: Int) -> a, (m: Map<a, b>, k: a) -> Option<b>` | `uruz` | Removes and returns the element at `i`, or the value of a key (`none` when absent). |
+| `\take` | ᛏᚨᚲᛖ | `(xs: List<a>, i: Int) -> a, (m: Map<a, b>, k: a) -> Option<b>` | `uruz` | Removes and returns the element at `i`, or the value of a key (`\none` when absent). |
 | `\wipe` | ᚹᛁᛈᛖ | `(xs: List<a>) -> Unit` | `uruz` | Removes every element of `xs`. |
-| `\get` | ᚷᛖᛏ | `(xs: List<a>, i: Int) -> Option<a>, (m: Map<a, b>, k: a) -> Option<b>` | none | Element at `i`, or value of a key, or `none`. |
+| `\get` | ᚷᛖᛏ | `(xs: List<a>, i: Int) -> Option<a>, (m: Map<a, b>, k: a) -> Option<b>` | none | Element at `i`, or value of a key, or `\none`. |
 | `\append` | ᚨᛈᛈᛖᚾᛞ | `(xs: List<a>, ys: List<a>) -> List<a>` | none | A new list with the elements of `ys` after those of `xs`. |
 | `\flip` | ᚠᛚᛁᛈ | `(xs: List<a>) -> List<a>` | none | A new list with the elements in reverse order. |
 | `\sort` | ᛊᛟᚱᛏ | `(xs: List<a>) -> List<a>` | none | A sorted copy of a list of `Int`, `Float` or `Str`. |
 | `\sort_by` | ᛊᛟᚱᛏ_ᛒᛇ | `(xs: List<a>, cmp: (a, a) -> Int) -> List<a>` | none | A stable sorted copy. `cmp` returns negative, zero or positive. |
 | `\range` | ᚱᚨᚾᚷᛖ | `(end: Int) -> List<Int>, (start: Int, end: Int) -> List<Int>` | none | `start` to `end - 1`, or `0` to `end - 1`. |
-| `\first` | ᚠᛁᚱᛊᛏ | `(xs: List<a>) -> Option<a>` | none | First element, or `none`. |
-| `\last` | ᛚᚨᛊᛏ | `(xs: List<a>) -> Option<a>` | none | Last element, or `none`. |
+| `\first` | ᚠᛁᚱᛊᛏ | `(xs: List<a>) -> Option<a>` | none | First element, or `\none`. |
+| `\last` | ᛚᚨᛊᛏ | `(xs: List<a>) -> Option<a>` | none | Last element, or `\none`. |
 | `\rest` | ᚱᛖᛊᛏ | `(xs: List<a>) -> List<a>` | none | A copy without the first element. |
 | `\segment` | ᛊᛖᚷᛗᛖᚾᛏ | `(xs: List<a>, start: Int, end: Int) -> Result<List<a>, Str>` | none | Elements from `start` to `end - 1`. Fails when the range is not inside `xs`. |
 | `\sum` | ᛊᚢᛗ | `(xs: List<Int>) -> Int` | none | Sum of the elements. Overflow is a runtime error. |
@@ -718,24 +714,24 @@ says so.
 | `\set` | ᛊᛖᛏ | `(m: Map<a, b>, k: a, v: b) -> Unit` | `uruz` | Inserts or overwrites the value of key `k`. |
 | `\keys` | ᚲᛖᛇᛊ | `(m: Map<a, b>) -> List<a>` | none | The keys in insertion order. |
 | `\items` | ᛁᛏᛖᛗᛊ | `(m: Map<a, b>) -> List<b>` | none | The values in insertion order. |
-| `\is_some` | ᛁᛊ_ᛊᛟᛗᛖ | `(o: Option<a>) -> Bool` | none | True for `some`. |
-| `\is_none` | ᛁᛊ_ᚾᛟᚾᛖ | `(o: Option<a>) -> Bool` | none | True for `none`. |
-| `\unwrap_or` | ᚢᚾᚹᚱᚨᛈ_ᛟᚱ | `(x: Option<a> | Result<a, b>, default: a) -> a` | none | The value inside `some` or `ok`, otherwise `default`. |
-| `\unwrap` | ᚢᚾᚹᚱᚨᛈ | `(x: Option<a> | Result<a, b>) -> a` | none | The value inside `some` or `ok`. Aborts the program otherwise. |
-| `\must` | ᛗᚢᛊᛏ | `(x: Option<a> | Result<a, b>, msg: Str) -> a` | none | Like `unwrap`, but the abort reports `msg`. |
-| `\ok_inner` | ᛟᚲ_ᛁᚾᚾᛖᚱ | `(r: Result<a, b>) -> Option<a>` | none | The value inside `ok`, otherwise `none`. |
-| `\err_inner` | ᛖᚱᚱ_ᛁᚾᚾᛖᚱ | `(r: Result<a, b>) -> Option<b>` | none | The value inside `err`, otherwise `none`. |
-| `\is_ok` | ᛁᛊ_ᛟᚲ | `(r: Result<a, b>) -> Bool` | none | True for `ok`. |
-| `\is_err` | ᛁᛊ_ᛖᚱᚱ | `(r: Result<a, b>) -> Bool` | none | True for `err`. |
+| `\is_some` | ᛁᛊ_ᛊᛟᛗᛖ | `(o: Option<a>) -> Bool` | none | True for `\some`. |
+| `\is_none` | ᛁᛊ_ᚾᛟᚾᛖ | `(o: Option<a>) -> Bool` | none | True for `\none`. |
+| `\unwrap_or` | ᚢᚾᚹᚱᚨᛈ_ᛟᚱ | `(x: Option<a> | Result<a, b>, default: a) -> a` | none | The value inside `\some` or `\ok`, otherwise `default`. |
+| `\unwrap` | ᚢᚾᚹᚱᚨᛈ | `(x: Option<a> | Result<a, b>) -> a` | none | The value inside `\some` or `\ok`. Aborts the program otherwise. |
+| `\must` | ᛗᚢᛊᛏ | `(x: Option<a> | Result<a, b>, msg: Str) -> a` | none | Like `\unwrap`, but the abort reports `msg`. |
+| `\ok_inner` | ᛟᚲ_ᛁᚾᚾᛖᚱ | `(r: Result<a, b>) -> Option<a>` | none | The value inside `\ok`, otherwise `\none`. |
+| `\err_inner` | ᛖᚱᚱ_ᛁᚾᚾᛖᚱ | `(r: Result<a, b>) -> Option<b>` | none | The value inside `\err`, otherwise `\none`. |
+| `\is_ok` | ᛁᛊ_ᛟᚲ | `(r: Result<a, b>) -> Bool` | none | True for `\ok`. |
+| `\is_err` | ᛁᛊ_ᛖᚱᚱ | `(r: Result<a, b>) -> Bool` | none | True for `\err`. |
 | `\json_parse` | ᛃᛊᛟᚾ_ᛈᚨᚱᛊᛖ | `(text: Str) -> Result<Json, Str>` | none | Parses JSON text (see section 12). |
 | `\json_str` | ᛃᛊᛟᚾ_ᛊᛏᚱ | `(j: Json) -> Str` | none | Compact JSON text. |
 | `\json_pretty` | ᛃᛊᛟᚾ_ᛈᚱᛖᛏᛏᛇ | `(j: Json) -> Str` | none | JSON text indented by two spaces. |
-| `\json_get` | ᛃᛊᛟᚾ_ᚷᛖᛏ | `(j: Json, key: Str) -> Option<Json>` | none | The member of a JSON object, or `none`. |
-| `\json_at` | ᛃᛊᛟᚾ_ᚨᛏ | `(j: Json, i: Int) -> Option<Json>` | none | The element of a JSON array, or `none`. |
+| `\json_get` | ᛃᛊᛟᚾ_ᚷᛖᛏ | `(j: Json, key: Str) -> Option<Json>` | none | The member of a JSON object, or `\none`. |
+| `\json_at` | ᛃᛊᛟᚾ_ᚨᛏ | `(j: Json, i: Int) -> Option<Json>` | none | The element of a JSON array, or `\none`. |
 | `\json_kind` | ᛃᛊᛟᚾ_ᚲᛁᚾᛞ | `(j: Json) -> Str` | none | One of `null`, `bool`, `int`, `float`, `str`, `list`, `map`. |
 | `\dekode` | ᛞᛖᚲᛟᛞᛖ | `(j: Json) -> Result<a, Str>` | json | Decodes JSON into a value of type `a`, which the context must determine (see 12.4). |
 | `\to_json` | ᛏᛟ_ᛃᛊᛟᚾ | `(x: a) -> Json` | json | Encodes a value as JSON. `a` must have a JSON form (see 12.4). |
-| `\abs` | ᚨᛒᛊ | `(x: Int | Float) -> Int | Float` | none | Absolute value. `abs(min_int())` is a runtime error. |
+| `\abs` | ᚨᛒᛊ | `(x: Int | Float) -> Int | Float` | none | Absolute value. `\abs(\min_int())` is a runtime error. |
 | `\min` | ᛗᛁᚾ | `(a: Int, b: Int) -> Int, (a: Float, b: Float) -> Float` | none | The smaller argument. |
 | `\max` | ᛗᚨᚦ | `(a: Int, b: Int) -> Int, (a: Float, b: Float) -> Float` | none | The larger argument. |
 | `\sqrt` | ᛊᛜᚱᛏ | `(x: Float) -> Float` | none | Square root, by IEEE 754 (negative input gives NaN). |
@@ -756,12 +752,12 @@ Names in this table are given in ASCII form; the rune column is the same identif
 
 A `Json` value is one of: `null`, a Boolean, an integer, a float, a string, an array,
 or an object. `Json` is a dead end for the type system: nothing can be taken out of it
-without either checking its kind, with `json_kind`, `json_get` and `json_at`, or decoding
-it into a typed value with `dekode`. There is no cast and no `any`.
+without either checking its kind, with `\json_kind`, `\json_get` and `\json_at`, or decoding
+it into a typed value with `\dekode`. There is no cast and no `any`.
 
 ### 12.2 Parsing
 
-`json_parse` accepts exactly the JSON of RFC 8259. It rejects, each with a message that
+`\json_parse` accepts exactly the JSON of RFC 8259. It rejects, each with a message that
 gives the position:
 
 * anything not valid UTF-8, a byte order mark, or text after the value;
@@ -771,7 +767,7 @@ gives the position:
   surrogate;
 * a duplicate key in one object.
 
-Each of these is reported through the returned `err` text. Limits:
+Each of these is reported through the returned `\err` text. Limits:
 
 | Limit | Default |
 |---|---|
@@ -792,15 +788,15 @@ A decimal such as `0.1` has no exact binary form. Erilaz stores the correctly ro
 
 ### 12.3 Text
 
-`json_str` prints compact text with no spaces: `{"a":1,"b":[1,2]}`. `json_pretty` indents
+`\json_str` prints compact text with no spaces: `{"a":1,"b":[1,2]}`. `\json_pretty` indents
 by two spaces. Object keys keep their order. Strings are escaped as JSON requires.
 A float that is NaN or infinite cannot be printed as JSON and is E3007.
 
 ### 12.4 Decoding and encoding
 
-`dekode(j)` returns `Result<T, Str>` where `T` is decided by the context: an annotated
+`\dekode(\j)` returns `Result<T, Str>` where `T` is decided by the context: an annotated
 binding, an ascription, the parameter of a call, or a declared return type. If no context
-fixes `T` it is E2006. `to_json(x)` is the inverse.
+fixes `T` it is E2006. `\to_json(\x)` is the inverse.
 
 | Type | JSON form |
 |---|---|
@@ -814,9 +810,9 @@ fixes `T` it is E2006. `to_json(x)` is the inverse.
 | enum | an object with one key, the variant name, whose value is `null` or an array of payloads |
 | `Json` | itself |
 
-`Result` and function types have no JSON form: `to_json` or `dekode` at such a type is
+`Result` and function types have no JSON form: `\to_json` or `\dekode` at such a type is
 E2014. Decoding is strict: a missing field, an unknown field, or a value of the wrong
-kind is an `err` that names the field. Decoding stops with an error at depth
+kind is an `\err` that names the field. Decoding stops with an error at depth
 `max_decode_depth`.
 
 ## 13. Privilege model
@@ -828,7 +824,7 @@ else, unless `erilaz` is started with a grant:
 |---|---|
 | `--allow-read=<path>` | reading the file, or any file under the directory |
 | `--allow-write=<path>` | writing the file, or any file under the directory |
-| `--allow-env=<NAME>` | `setting` of that one variable |
+| `--allow-env=<NAME>` | `\setting` of that one variable |
 
 The REPL takes the same flags and has the same default of no grant. There is no network,
 no process spawning and no FFI in v0, granted or not.
@@ -843,7 +839,7 @@ no process spawning and no FFI in v0, granted or not.
 * **A privilege violation is fatal.** It is not an I/O failure the script can handle: it
   ends the program with E4001 and exit code 4. An ordinary failure such as a missing
   file is a `Result` and carries no path information beyond what the script already had.
-* `setting` of an ungranted variable is a violation, not `none`, so a script cannot
+* `\setting` of an ungranted variable is a violation, not `\none`, so a script cannot
   probe the environment.
 * **Known limitation: time of check to time of use.** The check and the open are two
   steps. A symbolic link inside a granted directory that is replaced between them can
@@ -865,10 +861,10 @@ Every limit is an explicit Erilaz limit. Reaching one is a diagnostic, never a c
 | `max_string_bytes` | 67,108,864 | interpreter: strings and rendered text | E3006 |
 | `max_list_len` | 4,000,000 | interpreter | E3006 |
 | `max_map_len` | 1,000,000 | interpreter | E3006 |
-| `max_decode_depth` | 256 | interpreter: `dekode` | `err` |
-| `json_max_depth` | 128 | JSON parser | `err` |
-| `json_max_bytes` | 16,777,216 | JSON parser | `err` |
-| `json_max_nodes` | 1,000,000 | JSON parser | `err` |
+| `max_decode_depth` | 256 | interpreter: `\dekode` | `\err` |
+| `json_max_depth` | 128 | JSON parser | `\err` |
+| `json_max_bytes` | 16,777,216 | JSON parser | `\err` |
+| `json_max_nodes` | 1,000,000 | JSON parser | `\err` |
 | `host_stack_bytes` | 67,108,864 | driver: stack of the thread that runs the pipeline | none |
 | `fmt_max_width` | 100 | formatter | none |
 | `fmt_indent` | 4 | formatter | none |
@@ -901,19 +897,10 @@ error[E2003]: mismatched types: expected `Int`, found `Str`
   ┌─ fib.erz:3:12
   │
 3 │ laukaz \n: \int = "seven";
-  │            ^^^^ ^^^^^^^
-  │            |     |
-  │            |     this has type `Str`
+  │            ^^^^   ^^^^^^^
+  │            |       |
+  │            |       this has type `Str`
   │            expected `Int` because of this annotation
-
-error[E2003]: mismatched types: expected `Int`, found `Str`
-  ┌─ fib.erz:3:9
-  │
-3 │ let n: \int = "seven";
-  │         ^^^   ^^^^^^^
-  │         |     |
-  │         |     this has type `Str`
-  │         expected `Int` because of this annotation
 ```
 
 A diagnostic has a code, a message, and one or more labelled positions. Source lines are
@@ -962,7 +949,7 @@ were given on the command line.
 | E3001 | run | arithmetic overflow |
 | E3002 | run | division by zero |
 | E3003 | run | index out of range or key absent |
-| E3004 | run | `unwrap` or `must` failed |
+| E3004 | run | `\unwrap` or `\must` failed |
 | E3005 | run | stack too deep |
 | E3006 | run | resource limit exceeded |
 | E3007 | run | invalid argument |
@@ -981,7 +968,7 @@ were given on the command line.
 | 4 | privilege denied |
 | 5 | `fmt --check` found a file that is not formatted |
 | 6 | internal error |
-| `n` | `exit(n)`, the low 8 bits of `n` |
+| `n` | `\exit(n)`, the low 8 bits of `n` |
 
 When stdout closes early, as with `| head`, the program stops quietly with code 0.
 
@@ -996,15 +983,52 @@ directory; `target` and `.git` are skipped. Files are rewritten only when they c
 * The formatter never changes which identifier a name refers to. It never alters the
   bytes inside a string or a comment. It never changes the radix or the digits of a
   literal, so `0y` literals keep their runes in ASCII output.
-* Layout: four spaces of indent, lines up to 100 columns. A line is measured in its rune
-  form, in both modes, so that `fmt --ascii` followed by `fmt` returns the canonical file
-  exactly. Long argument lists, list and map literals and operator chains are broken, one
-  item per line. Struct and enum bodies are always broken. Comments keep their place and
-  at most one blank line is kept between statements.
+* **Parentheses.** A pair is written exactly when the expression inside it needs it where
+  it stands: a looser operator under a tighter one (`(1 + 2) * 3`, `\a - (\b - \c)`),
+  an expression that is called, indexed or read a field of (`(\a + \b).\f`), a map
+  literal or a block where a statement could start, and a block form as the body of a
+  closure. Every other pair is dropped: `(1) + 2` is written `1 + 2`.
+* **Width.** A line is measured in its rune form, in both modes, so that `fmt --ascii`
+  followed by `fmt` returns the canonical file exactly. No line is longer than 100
+  columns, and the formatter takes every line break it can before it lets one run past.
+  Four things may make a line longer, and nothing else may:
+  * a comment that ends the line, or after which nothing follows but closing brackets,
+    commas and `;`: a comment can be neither moved nor broken, and a closer never stands
+    below one alone;
+  * a token that would not fit on a line even at the indentation of the line: lines are
+    broken between tokens, never inside one;
+  * the lines a string or a comment runs over: what is written there is the source;
+  * the operator at the end of a line of a chain, which takes its operand to the next
+    line: it may stand past the width by its own width and one space.
+* **What is broken.** Four spaces of indent, braces on the line of what they belong to.
+  An argument list, a parameter list, a list or a map is written on one line when it
+  fits, and one item to a line otherwise, with a comma after the last item that is
+  dropped again when it fits; the arms of a `mannaz` end with a comma only when the
+  source has one. The fields of a struct and the variants of an enum are written one to a
+  line. A block is broken, unless it is empty. The operators of a chain stand at the end
+  of their line and the operands start the next ones, unless a comment that ends the line
+  comes between an operand and its operator. The value of a binding, an assignment, an
+  arm or an entry of a map stands after its `=`, `=>` or `:` when the line fits, and on
+  the line below, indented, when it does not. At most one blank line is kept.
+* **Comments.** A comment keeps its bytes and, as far as the width allows, its place. A
+  comment that ends its line keeps doing so. One in the middle of a line stays there
+  while what follows it fits after it; when it does not, what follows goes to the line
+  below, and when the comment itself does not fit on the line, the comment goes to the
+  line below with what follows it. A comment before the `)` of a dropped pair is written
+  where the expression the pair wraps ends. No two statements share a line: a comment
+  that trails the line of a statement and does not end it is followed by a line break.
+  A file ends with exactly one line break, and no line ends with a space.
+* A `;` after a block-form expression (`isaz`, `mannaz`, `raido`) is kept or omitted as
+  written, and the last expression of a REPL entry gets none.
 * A file that does not parse is reported with its diagnostic and is not touched.
-* Properties, tested on generated input: formatting is idempotent; `fmt --ascii` then
-  `fmt` returns the canonical file; string and comment bytes are unchanged; the output
-  parses to the same syntax tree as the input.
+* **Properties, tested on 2,000 generated programs, each in runes and in ASCII, and on
+  195 fixed programs, the examples of sections 4 and 6 to 8 among them:** formatting is
+  idempotent in either mode; `fmt --ascii` then `fmt`
+  returns the canonical file, and `fmt` then `fmt --ascii` the ASCII form; both spellings
+  of one program format to the same text; string and comment bytes are unchanged, and so
+  are the tokens, parentheses and commas aside; the output parses to the same syntax tree
+  as the input; the canonical file is spelled in runes only and the ASCII form in ASCII
+  only; and every line keeps the width promise above.
 
 ## 17. REPL
 

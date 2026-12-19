@@ -7,6 +7,15 @@ name = "erilaz-core"
 version = "0.1.0"
 
 [[package]]
+name = "erilaz-fmt"
+version = "0.1.0"
+dependencies = [
+ "erilaz-core",
+ "erilaz-lexer",
+ "erilaz-syntax",
+]
+
+[[package]]
 name = "erilaz-lexer"
 version = "0.1.0"
 dependencies = [

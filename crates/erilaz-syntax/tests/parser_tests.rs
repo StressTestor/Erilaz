@@ -1115,3 +1115,75 @@ fn no_tokens_is_an_empty_chunk() {
     assert!(chunk.tail.is_none());
     assert!(chunk.spans.is_empty());
 }
+
+#[test]
+fn the_table_of_parentheses_that_made_no_node_is_sorted_and_complete() {
+    // the table holds the `(` of each pair, sorted. In `(((1)) + (2)) * \ff(3);` the
+    // pairs are 0 with 12, 1 with 5, 2 with 4, and 9 with 11: four of them. The `(` of the
+    // call, at 19, made a node and is not in it.
+    let chunk = ok(r"(((1)) + (2)) * \ff(3);");
+    assert_eq!(opens(&chunk), [0, 1, 2, 9]);
+    for at in [0, 1, 2, 9] {
+        assert!(chunk.is_redundant_paren(at));
+    }
+    for at in [3, 4, 5, 6, 7, 8, 10, 11, 12, 19] {
+        assert!(!chunk.is_redundant_paren(at), "{at}");
+    }
+    // the `(` of an ascription and of `()` made a node: only the pair around it is noted
+    assert_eq!(opens(&ok(r"((1: \int));")), [0]);
+    assert_eq!(opens(&ok("(());")), [0]);
+    assert_eq!(opens(&ok(r"\ff((1));")), [4]);
+    assert!(ok("1;").parens.is_empty());
+}
+
+/// Where the pairs of parentheses that made no node open.
+fn opens(chunk: &Chunk) -> Vec<u32> {
+    chunk.parens.iter().map(|paren| paren.open).collect()
+}
+
+/// The binary expression `e` stands for, in a test.
+fn binary(e: &Expr) -> (&BinOp, &Expr, &Expr) {
+    match &e.kind {
+        ExprKind::Binary { op, lhs, rhs } => (op, lhs, rhs),
+        other => panic!("not a binary expression: {other:?}"),
+    }
+}
+
+#[test]
+fn a_pair_of_parentheses_that_made_no_node_says_which_expression_it_wraps() {
+    // The formatter writes the comments that stood before a `)` of such a pair where the
+    // expression the pair wraps ends, and must know which one that is: in a chain, the
+    // pairs of an operand close where the operand ends, not where the chain does.
+    let source = r"(1 + (2)) * \ff((3)) + (4);";
+    let chunk = ok(source);
+    let e = expr_of(source);
+    let (add, product, four) = binary(&e);
+    assert_eq!(*add, BinOp::Add);
+    let (mul, sum, call) = binary(product);
+    assert_eq!(*mul, BinOp::Mul);
+    let (plus, one, two) = binary(sum);
+    assert_eq!(*plus, BinOp::Add);
+    let ExprKind::Call { args, .. } = &call.kind else {
+        panic!("not a call: {call:?}");
+    };
+    let three = args.first().unwrap();
+    // `(1 + (2))`, and `(2)`, which closes next to it
+    assert_eq!(chunk.redundant_paren(0), Some(sum.id));
+    assert_eq!(chunk.redundant_paren(5), Some(two.id));
+    // the argument of the call, and the last operand
+    assert_eq!(chunk.redundant_paren(16), Some(three.id));
+    assert_eq!(chunk.redundant_paren(23), Some(four.id));
+    // the `(` of the call made a node
+    assert_eq!(chunk.redundant_paren(15), None);
+    assert_eq!(chunk.redundant_paren(12), None);
+    // a node inside two pairs is the one both wrap
+    let chunk = ok("(((1)));");
+    assert_eq!(
+        chunk
+            .parens
+            .iter()
+            .map(|paren| (paren.open, paren.wraps))
+            .collect::<Vec<_>>(),
+        [(0, one.id), (1, one.id), (2, one.id)]
+    );
+}

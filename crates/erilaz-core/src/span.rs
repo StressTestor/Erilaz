@@ -146,7 +146,7 @@ impl SourceFile {
 }
 
 /// Widen a byte offset. Sources are far below `u32::MAX`, so this never loses a bit.
-pub(crate) fn usize_of(offset: u32) -> usize {
+pub fn usize_of(offset: u32) -> usize {
     offset as usize
 }
 
