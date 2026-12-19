@@ -540,6 +540,9 @@ pub(crate) fn render(doc: &Doc, width: usize) -> String {
 /// line that holds one of the group's own breaks and is too long breaks the group, as
 /// the first one does: else such a line would never be broken, however long. A line that
 /// holds none of them decides nothing, since no break of the group would shorten it.
+/// A comment that ends one of those lines takes no room on it, as at the end of any
+/// line: whether it stood there in the source, or the token after it went below it in
+/// this formatting, the two are measured alike.
 ///
 /// A group inside is measured the same way, from where it stands, so that the
 /// measurement says exactly what the rendering will do.
@@ -582,6 +585,10 @@ fn fits(
     let mut too_long = false;
     // no line break of the group itself is left in what remains of it: once so, always
     let mut none_ahead = !to_first_break;
+    // The line measured ends with a comment that is still to come, and the measurement
+    // goes on below it. Such a comment takes no room, as at the end of any line: the gap
+    // or the space before it found it ending the line, and the comment itself cannot.
+    let mut comment_ends_the_line = false;
     loop {
         let (item, from_stack) = if let Some(item) = probe.pop() {
             (item, false)
@@ -620,6 +627,10 @@ fn fits(
         match item.doc {
             Doc::Nothing => {}
             Doc::Text(piece) => {
+                if piece.comment && comment_ends_the_line {
+                    comment_ends_the_line = false;
+                    continue;
+                }
                 if piece.multiline || (piece.comment && the_line_ends(&probe, stack, next)) {
                     // inside the group: a break. After it: the end of the line measured
                     if !own && !written {
@@ -688,6 +699,7 @@ fn fits(
                     }
                     if goes_on(&probe) {
                         // not written: the comment and its break come next
+                        comment_ends_the_line = true;
                         continue;
                     }
                     return !own;
@@ -735,6 +747,7 @@ fn fits(
                 if the_line_ends(&probe, stack, next) && (own || written) {
                     if goes_on(&probe) {
                         // not written into the measure: the comment and its break follow
+                        comment_ends_the_line = true;
                         continue;
                     }
                     return !own;
@@ -1601,6 +1614,98 @@ mod tests {
         // `x "…"` with three runes in the string is seven columns
         assert_eq!(at(&doc, 7), "x \"\u{16a0}\u{16a2}\u{16a6}\"");
         assert_eq!(at(&doc, 6), "x\n\"\u{16a0}\u{16a2}\u{16a6}\"");
+    }
+
+    /// A chain of three operands with something between its first operator and its
+    /// second operand, as the printer builds it: `aaaa + <between> bb + dd`.
+    fn chain_with(between: Vec<Doc>) -> Doc {
+        let mut rest = vec![Doc::space(), Doc::text("+"), Doc::line()];
+        rest.extend(between);
+        rest.extend([
+            Doc::text("bb"),
+            Doc::space(),
+            Doc::text("+"),
+            Doc::line(),
+            Doc::text("dd"),
+        ]);
+        Doc::lead(vec![Doc::text("aaaa"), Doc::nest(4, rest)])
+    }
+
+    #[test]
+    fn a_comment_that_ends_a_line_of_a_leading_group_takes_no_room_on_it() {
+        // Found by the search of 1,000,000 programs after the measurement of a leading
+        // group went on below its first line (seeds 78632, 215618, 284548 and 295082).
+        // The comment after the first operator ends its line. It takes no room there,
+        // as at the end of any line, and the line below holds the second operator:
+        // `    bb + dd` is eleven columns.
+        let trailing = || vec![Doc::gap(), Doc::comment("# cccccc"), Doc::newlines(1)];
+        assert_eq!(
+            at(&chain_with(trailing()), 11),
+            "aaaa +  # cccccc\n    bb + dd"
+        );
+        // one column less, and that line is too long: the chain is broken, and the
+        // comment goes below its operator with the operand
+        let broken = "aaaa +\n    # cccccc\n    bb +\n    dd";
+        assert_eq!(at(&chain_with(trailing()), 10), broken);
+        // Formatted again the comment is found on a line of its own. Both texts stay.
+        let own_line = || vec![Doc::newlines(1), Doc::comment("# cccccc"), Doc::newlines(1)];
+        assert_eq!(at(&chain_with(own_line()), 10), broken);
+        assert_eq!(
+            at(&chain_with(own_line()), 11),
+            "aaaa +\n    # cccccc\n    bb + dd"
+        );
+    }
+
+    #[test]
+    fn a_comment_before_a_token_that_went_below_it_is_measured_the_same_both_times() {
+        // `aaaa  /* cccc */ bb + dd`: the comment stands in the middle of the line, and
+        // `bb` takes the line below when the three do not fit (the first shape). The
+        // next formatting finds the comment ending its line (the second shape). The
+        // chain is measured alike on both: the comment takes no room, and `bb + dd`
+        // is the line of its operator.
+        let parted = Doc::lead(vec![
+            Doc::text("aaaa"),
+            Doc::lead(vec![
+                Doc::gap(),
+                Doc::comment("/* cccc */"),
+                Doc::line(),
+                Doc::text("bb"),
+            ]),
+            Doc::nest(
+                4,
+                vec![Doc::space(), Doc::text("+"), Doc::line(), Doc::text("dd")],
+            ),
+        ]);
+        let ends = Doc::lead(vec![
+            Doc::text("aaaa"),
+            Doc::gap(),
+            Doc::comment("/* cccc */"),
+            Doc::newlines(1),
+            Doc::text("bb"),
+            Doc::nest(
+                4,
+                vec![Doc::space(), Doc::text("+"), Doc::line(), Doc::text("dd")],
+            ),
+        ]);
+        // all of it is 24 columns
+        assert_eq!(at(&parted, 24), "aaaa  /* cccc */ bb + dd");
+        for width in [7, 12, 15, 16, 23] {
+            assert_eq!(
+                at(&parted, width),
+                "aaaa  /* cccc */\nbb + dd",
+                "the first shape at {width}"
+            );
+        }
+        for width in [7, 12, 15, 16, 23, 24] {
+            assert_eq!(
+                at(&ends, width),
+                "aaaa  /* cccc */\nbb + dd",
+                "the second shape at {width}"
+            );
+        }
+        // `bb + dd` is seven columns: at six the chain is broken, in both shapes
+        assert_eq!(at(&parted, 6), "aaaa  /* cccc */\nbb +\n    dd");
+        assert_eq!(at(&ends, 6), "aaaa  /* cccc */\nbb +\n    dd");
     }
 
     #[test]

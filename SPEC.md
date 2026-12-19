@@ -1268,7 +1268,7 @@ directory; `target` and `.git` are skipped. Files are rewritten only when they c
   written, and the last expression of a REPL entry gets none.
 * A file that does not parse is reported with its diagnostic and is not touched.
 * **Properties, tested on 2,000 generated programs, each in runes and in ASCII, and on
-  203 fixed programs, the examples of sections 4 and 6 to 8 among them:** formatting is
+  206 fixed programs, the examples of sections 4 and 6 to 8 among them:** formatting is
   idempotent in either mode; `fmt --ascii` then `fmt`
   returns the canonical file, and `fmt` then `fmt --ascii` the ASCII form; both spellings
   of one program format to the same text; string and comment bytes are unchanged, and so

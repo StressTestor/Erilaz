@@ -841,6 +841,21 @@ const GOLDEN: &[(&str, &str)] = &[
         "laukaz _ = \\ff(\n    |\\xa| {\n        1\n    },\n) + \\aa + \\bb;\n",
     ),
 
+    // What the second search of 1,000,000 found (seeds 78632, 215618, 284548, 295082). A
+    // comment in the middle of a line whose `{` takes the line below ends that line, and
+    // takes no room on it: the operators after the block stand on a line of 15 columns,
+    // and the chain is not broken for a comment no break of it would move.
+    (
+        "laukaz _ = (raido \\xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx /* a long comment here */ {\n1;\n}) + \\aa + \\bb;",
+        "laukaz _ = (raido \\xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx  /* a long comment here */\n{\n    1;\n}) + \\aa + \\bb;\n",
+    ),
+    // the neighbour: a comment after an operator goes below it when the two do not fit,
+    // and the chain stays on the line that is left
+    (
+        "\\aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa + \\bb +# a comment that is long enough to pass the width\n\\kk + \\dd;",
+        "\\aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa + \\bb +\n    # a comment that is long enough to pass the width\n    \\kk + \\dd;\n",
+    ),
+
     // What the validation by mutation found untested (`scripts/mutate_fmt.py`).
     //
     // A string is measured by its characters, not by its bytes: twenty runes in a string

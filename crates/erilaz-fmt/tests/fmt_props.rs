@@ -287,14 +287,21 @@ fn generated_programs_format_the_same_way_whatever_their_spelling_and_formatting
     });
 }
 
-/// The programs a search of 1,000,000 found a defect in (`PROGRESS.md`, round 4), by
-/// seed: formatted twice in two ways (422853, 706821, 720955, 758717, 907381), or with a
-/// line of 101 columns (634207).
+/// The programs a search of 1,000,000 found a defect in, by seed.
+///
+/// The search of round 4: formatted twice in two ways (422853, 706821, 720955, 758717,
+/// 907381), or with a line of 101 columns (634207).
+///
+/// The search of round 5, on the fix of those six: formatted twice in two ways (78632,
+/// 215618, 284548, 295082). The fix measured a chain on the lines below its first one,
+/// and counted there a comment that ends its line, which takes no room.
 ///
 /// A seed names its program only as long as the generator writes the same one for it.
 /// What each of them showed is therefore pinned by a fixed program too, cut down to its
 /// cause, in `fmt_tests.rs` and in the unit tests of `doc.rs`.
-const FOUND_BY_A_DEEPER_SEARCH: &[u64] = &[422_853, 634_207, 706_821, 720_955, 758_717, 907_381];
+const FOUND_BY_A_DEEPER_SEARCH: &[u64] = &[
+    78_632, 215_618, 284_548, 295_082, 422_853, 634_207, 706_821, 720_955, 758_717, 907_381,
+];
 
 #[test]
 fn the_programs_a_deeper_search_failed_on_keep_every_property() {

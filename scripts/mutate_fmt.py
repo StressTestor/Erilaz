@@ -69,6 +69,12 @@ MUTATIONS = [
         "    let mut none_ahead = true;",
     ),
     (
+        "a comment that ends a line of a leading group takes room on it (seed 215618)",
+        DOC,
+        "                if piece.comment && comment_ends_the_line {",
+        "                if piece.comment && comment_ends_the_line && piece.cols == 0 {",
+    ),
+    (
         "a line with no break of the group breaks the group",
         DOC,
         "            if !below || breaks_here {\n                return false;",
