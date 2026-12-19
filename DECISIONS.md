@@ -10,7 +10,8 @@ can be changed without a rewrite.
 
 | Reading | Why |
 |---|---|
-| Section 2.6 "every function declares its parameter types and return type" is applied to `fn` declarations: `-> type` is mandatory, also for `()`. Closures are expressions and are inferred locally, like other bindings. | Taken literally, and it removes return-type inference entirely. |
+| Section 2.6 "every function declares its parameter types and return type" is applied to function declarations (`fehu`): `-> type` is mandatory, also for `()`. Closures are expressions and are inferred locally, like other bindings. | Taken literally, and it removes return-type inference entirely. |
+| Section 2.3 "exactly one ASCII alias, which is that rune's name" is taken literally: the ASCII spelling of a keyword is its rune's name (`gebo` is return, `raido` is loop, `laukaz` is let). The English words are used in prose only. | The brief's own working examples are `gebo` / ᚷ and `raido` / ᚱ. |
 | Section 3.11 "The REPL gets the same default" means the REPL has no grant unless it is started with the same `--allow-*` flags. | One grant mechanism, one default. |
 | Section 5.2 "no panics reachable from user input" is enforced mechanically: outside tests the code denies `unwrap`, `expect`, `panic!`, `unreachable!`, indexing and unchecked integer arithmetic. | A rule that only a linter can break is a rule that holds. |
 | Section 3.9 "if reference cycles are still possible": they are not possible (SPEC 10.3). | Value semantics with copy-on-write cannot form a cycle. |
@@ -18,17 +19,19 @@ can be changed without a rewrite.
 
 ## Language
 
+A keyword is spelled by its ASCII alias, the name of its rune. Where an entry below names a keyword by what it does (if, let, return) that is prose; the alias is in brackets the first time.
+
 | Choice | Reason | Isolated in |
 |---|---|---|
-| 15 keywords, 9 reserved runes, assigned in SPEC section 3 (`fn` on `fehu`, `mut` on `uruz`, `enum` on `ansuz`, `false` on `naudiz`, `true` on `tiwaz`, `continue` on `kauna`, `in` on `ingwaz`, and so on). | The smallest set a statically typed expression language needs; each keyword takes the rune whose alias starts with the same letter where one is free. | One data table, `erilaz-core/src/runes.rs`. |
-| `raido` is the only loop keyword. It is a `while` loop before a condition, a for-each loop before `x in xs`, and an endless loop before `{`. `in` is a keyword. | The owner's working example says `raido` is *the* loop; one keyword serves all three forms and `in` cannot be confused with a condition. | `erilaz-syntax` (`loop_expr`), `Keyword::In`. |
-| `true` and `false` are keywords. | They must be literals in patterns, where a name is a binding. | `Keyword::True`, `Keyword::False`. |
+| 15 keywords and 9 reserved runes, assigned in SPEC section 3: `fehu` declares a function, `uruz` marks a mutable binding, `ansuz` an enum, `sowilo` a struct, `laukaz` a binding, `isaz`/`ehwaz` a conditional, `mannaz` a match, `raido` every loop, `ingwaz` for-each, `gebo` return, `berkanan` break, `kauna` continue, `tiwaz` true, `naudiz` false. | The smallest set a statically typed expression language needs; each keyword takes the rune whose name starts with the same letter where one is free. | One data table, `erilaz-core/src/runes.rs`. |
+| `raido` is the only loop keyword. It is a while loop before a condition, a for-each loop before `x ingwaz xs`, and an endless loop before `{`. `ingwaz` (in) is a keyword. | The owner's working example says `raido` is *the* loop; one keyword serves all three forms and `ingwaz` cannot be confused with a condition. | `erilaz-syntax` (`loop_expr`), `Keyword::In`. |
+| The Booleans are keywords, `tiwaz` (true) and `naudiz` (false). | They must be literals in patterns, where a name is a binding. | `Keyword::True`, `Keyword::False`. |
 | `none`, `some`, `ok`, `err` are the variants of two built-in enums in the prelude, not keywords. | User enums and built-in enums then share one code path for construction, patterns and exhaustiveness. | `erilaz-checker/src/tables.rs`. |
-| Everything is an expression and a block has a value. Only `let` and assignment are statements. | A small grammar and a small interpreter. | `erilaz-syntax`, `erilaz-runtime/src/eval.rs`. |
-| `;` ends every statement, except an `if`, `match` or `loop` expression, and except the last statement of a REPL entry. | Familiar, and it removes every "is this the block's value?" ambiguity. | Parser `stmt` rule. |
+| Everything is an expression and a block has a value. Only a `laukaz` statement (let) and an assignment are statements. | A small grammar and a small interpreter. | `erilaz-syntax`, `erilaz-runtime/src/eval.rs`. |
+| `;` ends every statement, except a block-form expression (`isaz`, `mannaz`, `raido`: if, match, loop), and except the last statement of a REPL entry. | Familiar, and it removes every "is this the block's value?" ambiguity. | Parser `stmt` rule. |
 | A statement may not begin with `{`. | It removes the block-versus-map-literal ambiguity. | Parser `stmt` rule. |
-| A trailing expression without `;` is the value of its block; a trailing `if`, `match` or `loop` without `;` likewise. | One rule for every expression. | Parser `block` rule. |
-| `return`, `break` and `continue` are expressions of an internal type `never`. | No second kind of statement is needed, and a branch that ends in `return` fits any type. | `Type::Never` in the checker; `Flow` in the interpreter. |
+| A trailing expression without `;` is the value of its block; a trailing block-form expression (`isaz`, `mannaz`, `raido`) without `;` likewise. | One rule for every expression. | Parser `block` rule. |
+| `gebo` (return), `berkanan` (break) and `kauna` (continue) are expressions of an internal type `never`. | No second kind of statement is needed, and a branch that ends in `gebo` fits any type. | `Type::Never` in the checker; `Flow` in the interpreter. |
 | Structs are constructed by position, `\point(1, 2)`, and matched by position, `\point(a, b)`. There is no `Name { field: … }` syntax. | No "struct literal in an `if` condition" ambiguity, and one syntax for struct, enum and built-in constructors. | `ExprKind::Call`, `PatKind::Ctor`. |
 | `x.f(a)` calls `f(x, a)` when `x` has no field `f`. | A standard library that reads like methods without adding methods to types. | Checker, method-call resolution. |
 | Closures take annotated parameters, or parameter types from the function type the context expects; their return type is inferred unless declared. | Closures are local expressions, which is where the brief allows inference. | Checker `check_closure`. |
@@ -109,7 +112,7 @@ can be changed without a rewrite.
 | A group is first tried on one line; it is broken only when that does not fit or a comment forces a break. | The simplest rule that is idempotent: the decision depends only on the output's own columns. | `printer.rs::group`. |
 | K&R braces, four spaces, a trailing comma only when broken, at most one blank line kept, comments keep their place. | Conventional, and each rule is local. | `erilaz-fmt`. |
 | Comments and strings are printed verbatim and never re-flowed, including CRLF inside them. | The brief forbids changing their bytes. | Printer trivia. |
-| A `;` after an `if`, `match` or `loop` is kept or omitted as written. | It decides whether the value is used. | `Stmt::Expr`. |
+| A `;` after a block-form expression (`isaz`, `mannaz`, `raido`) is kept or omitted as written. | It decides whether the value is used. | `Stmt::Expr`. |
 | A file that does not parse is reported and left untouched. | A formatter must not damage a file it could not read. | `erilaz/src/fmt.rs`. |
 
 ## REPL

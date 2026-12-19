@@ -71,6 +71,11 @@ table in section 3, lowercased. An alias is recognized only as a complete word: 
 be followed by white space, a delimiter, a comment or the end of the file. An alias
 immediately followed by a rune, a digit or `_` is E0004.
 
+The alias **is** the keyword's spelling on a keyboard. The keyword written ᚷ is written
+`gebo`, and `raido` is the loop. The English words this document uses for what a keyword
+does (return, if, let) are prose only. They are not words of the language: writing one
+is E0004.
+
 All 24 aliases are reserved words. Nine of them are not bound to a keyword in v0 and are
 error E0007 when used.
 
@@ -150,16 +155,18 @@ character cannot be printed invisibly.
 
 ## 3. Token table (normative)
 
-Elder Futhark: identifiers and keywords. The keyword column is the complete v0 set.
-`—` marks an alias that is reserved and not yet bound.
+Elder Futhark: identifiers and keywords. An alias in this table is the ASCII spelling
+of a keyword: `gebo` and ᚷ are the same keyword. The next column gives the English word
+this document uses for it in prose. `—` marks an alias that is reserved and not yet
+bound.
 
-| Rune | Codepoint | ASCII alias | Escape key | Keyword | Meaning |
+| Rune | Codepoint | ASCII alias | Escape key | English name | Meaning |
 |---|---|---|---|---|---|
 | ᚠ | U+16A0 | `fehu` | `f` | `fn` | function declaration |
 | ᚢ | U+16A2 | `uruz` | `u` | `mut` | mutable binding |
 | ᚦ | U+16A6 | `thurisaz` | `x` | — | reserved |
 | ᚨ | U+16A8 | `ansuz` | `a` | `enum` | enum declaration |
-| ᚱ | U+16B1 | `raido` | `r` | `loop` | loop: `loop c {…}`, `loop x in xs {…}`, `loop {…}` |
+| ᚱ | U+16B1 | `raido` | `r` | `loop` | loop: `raido c {…}`, `raido x ingwaz xs {…}`, `raido {…}` |
 | ᚲ | U+16B2 | `kauna` | `k` | `continue` | next iteration |
 | ᚷ | U+16B7 | `gebo` | `g` | `return` | return from the current function |
 | ᚹ | U+16B9 | `wunjo` | `w` | — | reserved |
@@ -176,7 +183,7 @@ Elder Futhark: identifiers and keywords. The keyword column is the complete v0 s
 | ᛖ | U+16D6 | `ehwaz` | `e` | `else` | conditional alternative |
 | ᛗ | U+16D7 | `mannaz` | `m` | `match` | pattern match |
 | ᛚ | U+16DA | `laukaz` | `l` | `let` | binding |
-| ᛜ | U+16DC | `ingwaz` | `q` | `in` | separator of `loop x in xs` |
+| ᛜ | U+16DC | `ingwaz` | `q` | `in` | separator of `raido x ingwaz xs` |
 | ᛞ | U+16DE | `dagaz` | `d` | — | reserved |
 | ᛟ | U+16DF | `othalan` | `o` | — | reserved |
 
@@ -208,30 +215,31 @@ form in quotes. `IDENT`, `INT`, `FLOAT`, `STRING` and `RAW` are the lexical clas
 section 2. `[ ]` is option and `{ }` is repetition.
 
 ```ebnf
-(* A file, and one entry of the REPL *)
+(* A file, and one entry of the REPL. A keyword is written as its ASCII alias. *)
 source = { top } ;                          (* a file *)
 chunk  = { top } [ expr ] ;                 (* a REPL entry; its last expr has no ";" *)
 top    = fn_decl | struct_decl | enum_decl | stmt ;
 
 (* Declarations: only at the top level *)
-fn_decl     = "fn" IDENT "(" [ param { "," param } [ "," ] ] ")" "->" type block ;
+fn_decl     = "fehu" IDENT "(" [ param { "," param } [ "," ] ] ")" "->" type block ;
 param       = IDENT ":" type ;
-struct_decl = "struct" IDENT "{" [ field { "," field } [ "," ] ] "}" ;
+struct_decl = "sowilo" IDENT "{" [ field { "," field } [ "," ] ] "}" ;
 field       = IDENT ":" type ;
-enum_decl   = "enum" IDENT "{" [ variant { "," variant } [ "," ] ] "}" ;
+enum_decl   = "ansuz" IDENT "{" [ variant { "," variant } [ "," ] ] "}" ;
 variant     = IDENT [ "(" [ type { "," type } [ "," ] ] ")" ] ;
 
-(* Statements *)
+(* Statements. "laukaz" is let, "uruz" is mut. *)
 block       = "{" { stmt } [ tail ] "}" ;   (* tail is the value of the block *)
 stmt        = let_stmt | assign_stmt | expr ";" | block_form_expr ;
 tail        = block_form_expr | expr ;      (* no ";" *)
-let_stmt    = "let" [ "mut" ] ( IDENT | "_" ) [ ":" type ] "=" expr ";" ;
+let_stmt    = "laukaz" [ "uruz" ] ( IDENT | "_" ) [ ":" type ] "=" expr ";" ;
 assign_stmt = lvalue "=" expr ";" ;
 lvalue      = IDENT { "." IDENT | "[" expr "]" } ;
 block_form_expr = if_expr | match_expr | loop_expr ;
 
-(* Expressions *)
-expr     = "return" [ expr ] | "break" | "continue" | or_expr ;
+(* Expressions. "gebo" is return, "berkanan" is break, "kauna" is continue,
+   "tiwaz" is true and "naudiz" is false. *)
+expr     = "gebo" [ expr ] | "berkanan" | "kauna" | or_expr ;
 or_expr  = and_expr { "||" and_expr } ;
 and_expr = cmp_expr { "&&" cmp_expr } ;
 cmp_expr = add_expr [ cmp_op add_expr ] ;
@@ -243,7 +251,7 @@ postfix  = atomic { call_tail | index_tail | field_tail } ;
 call_tail   = "(" [ expr { "," expr } [ "," ] ] ")" ;
 index_tail  = "[" expr "]" ;
 field_tail  = "." IDENT ;
-atomic   = INT | FLOAT | STRING | RAW | "true" | "false"
+atomic   = INT | FLOAT | STRING | RAW | "tiwaz" | "naudiz"
          | "(" ")"                               (* Unit *)
          | "(" expr ":" type ")"                 (* type ascription *)
          | "(" expr ")"
@@ -256,16 +264,16 @@ closure  = ( "||" | "|" [ closure_param { "," closure_param } [ "," ] ] "|" )
            [ "->" type ] body ;
 closure_param = IDENT [ ":" type ] ;
 body     = block | expr ;
-if_expr  = "if" expr block [ "else" ( if_expr | block ) ] ;
-match_expr = "match" expr "{" [ match_arm { "," match_arm } [ "," ] ] "}" ;
+if_expr  = "isaz" expr block [ "ehwaz" ( if_expr | block ) ] ;
+match_expr = "mannaz" expr "{" [ match_arm { "," match_arm } [ "," ] ] "}" ;
 match_arm = pat "=>" arm_body ;      (* the "," may be left out when arm_body is a block_form_expr *)
 arm_body = block_form_expr | expr ;
-loop_expr = "loop" block                          (* forever *)
-          | "loop" expr block                    (* while the expression is true *)
-          | "loop" ( IDENT | "_" ) "in" expr block ;   (* for each element, code point or key *)
+loop_expr = "raido" block                                   (* forever *)
+          | "raido" expr block                              (* while the expression is true *)
+          | "raido" ( IDENT | "_" ) "ingwaz" expr block ;   (* for each element, code point or key *)
 
 (* Patterns *)
-pat = "_" | IDENT | INT | FLOAT | STRING | RAW | "true" | "false"
+pat = "_" | IDENT | INT | FLOAT | STRING | RAW | "tiwaz" | "naudiz"
     | "-" INT | "-" FLOAT | "(" ")" | IDENT "(" [ pat { "," pat } ] ")" ;
 
 (* Types. A name in type position must resolve to a type. *)
@@ -282,19 +290,20 @@ Constraints the EBNF does not show:
   value.
 * An expression statement may not start with `{`. A map literal must be bound, passed,
   returned or parenthesized.
-* The `;` after an expression statement may be left out only for an `if`, `match` or
-  `loop` expression. A `let` or an assignment always ends with `;`, except as the last
-  statement of a REPL entry.
+* The `;` after an expression statement may be left out only for a block-form
+  expression: `isaz` (if), `mannaz` (match) or `raido` (loop). A `laukaz` statement or
+  an assignment always ends with `;`, except as the last statement of a REPL entry.
 * A block-form expression that is the last thing in a block, with no `;`, is the value of
   the block. With `;` its value is dropped.
-* `loop IDENT in` is a for-each loop; `loop IDENT {` is a while loop with a variable as
-  its condition. `in` is a keyword, so the two cannot be confused.
-* The operand of `return` is present when the next token can begin an expression.
+* `raido x ingwaz e { … }` is a for-each loop. `raido x { … }` is a while loop whose
+  condition is the variable `x`. `ingwaz` (in) is a keyword, so the two cannot be
+  confused.
+* The operand of `gebo` (return) is present when the next token can begin an expression.
 * A parenthesized type must be a function type: `(Int)` alone is E1001.
-* Items (`fn`, `struct`, `enum`) are allowed only at the top level (E1005).
+* Items (`fehu`, `sowilo`, `ansuz`) are allowed only at the top level (E1005).
 * The target of an assignment must be a name, a field or an index (E1004).
-* Postfix operators do not apply to `if`, `match`, `loop` or block expressions.
-  Parenthesize first.
+* Postfix operators do not apply to a block-form expression or a block. Parenthesize
+  first.
 
 ### 4.1 Operator precedence
 
@@ -320,13 +329,13 @@ and **values** (functions, bindings, enum variants, struct constructors, built-i
 functions). The same identifier may be a type and a value only through a struct, whose
 name is also its constructor.
 
-* A block opens a scope. `let`, parameters, loop variables and pattern bindings live in
+* A block opens a scope. A `laukaz` binding, parameters, loop variables and pattern bindings live in
   the innermost scope. A new binding may shadow an older one, in the same scope or an
   outer one.
-* A name must be declared before it is used, top to bottom. A `let` binding is visible
+* A name must be declared before it is used, top to bottom. A `laukaz` binding is visible
   from its own declaration onward.
 * Functions are hoisted for calls: a function may call a function declared later in the
-  same file. The body of a function sees only the top-level `let` bindings declared
+  same file. The body of a function sees only the top-level `laukaz` bindings declared
   above it.
 * Struct and enum declarations may refer to each other in any order.
 * Within one file a name may be declared once in each namespace (E2002). A user
@@ -346,7 +355,7 @@ name is also its constructor.
 |---|---|---|---|
 | `Int` | `\int` | ᛁᚾᛏ | 64-bit signed integer |
 | `Float` | `\float` | ᚠᛚᛟᚨᛏ | IEEE 754 64-bit binary float |
-| `Bool` | `\bool` | ᛒᛟᛟᛚ | `true` or `false` |
+| `Bool` | `\bool` | ᛒᛟᛟᛚ | `tiwaz` or `naudiz` (true or false) |
 | `Str` | `\str` | ᛊᛏᚱ | UTF-8 text |
 | `Unit` | `\unit` or `()` | ᚢᚾᛁᛏ | the only value is `()` |
 | `List<T>` | `\list<T>` | ᛚᛁᛊᛏ | ordered, indexed from 0 |
@@ -363,6 +372,10 @@ no `any`.
 ### 6.2 User types
 
 ```erz
+sowilo \point { x: \int, y: \int }         (* construct with \point(3, 4) *)
+ansuz \hue { \red, \green, \blue }         (* unit variants *)
+ansuz \shape { \dot, \box(\int, \int), \ring(\float) }   (* variants with payloads *)
+erz
 struct \point { x: \int, y: \int }          (* construct with \point(3, 4) *)
 enum \hue { \red, \green, \blue }            (* unit variants *)
 enum \shape { \dot, \box(\int, \int), \ring(\float) }   (* variants with payloads *)
@@ -391,7 +404,7 @@ A `Map` key type is `Int`, `Str` or `Bool` (E2015). Keys compare by value.
 
 ### 7.1 Declarations
 
-Every `fn` declares the type of each parameter and its return type with `->`. The
+Every function (`fehu`) declares the type of each parameter and its return type with `->`. The
 declared return type is mandatory, also for functions that return `()`.
 
 ### 7.2 Local inference
@@ -400,17 +413,17 @@ Bindings, arguments and closures are inferred locally; nothing is inferred acros
 function signature. The checker works in two modes. In *check* mode it knows the type a
 context expects; in *infer* mode it computes a type.
 
-* A `let` with an annotation checks its initializer against the annotation. Without one
+* A binding with an annotation checks its initializer against the annotation. Without one
   it infers the initializer's type and gives that type to the binding.
-* The expected type flows into: both branches of an `if`, every arm of a `match`, the
-  value of a block, the operand of `return`, each argument of a call, and the body of a
+* The expected type flows into: both branches of an `isaz`, every arm of a `mannaz`, the
+  value of a block, the operand of `gebo`, each argument of a call, and the body of a
   closure.
 * The built-in parametric types introduce type variables. `some(1)` is
   `Option<Int>`; `[a, b]` is `List<T>` with `T` taken from the first element and the
   other elements checked against it.
 * Two types that must agree are **unified**. Unification fails with E2003 when two
   different concrete types meet, and with E2003 when a type would contain itself
-  (`let`-bound `xs = [xs]`).
+  (a binding `xs = [xs]`).
 * A type variable that is still unknown when its statement is complete is E2006. This
   happens for `none`, `[]`, `{}` and a closure parameter without an annotation when no
   context supplies the type. Annotate the binding, or ascribe the expression:
@@ -422,7 +435,7 @@ context expects; in *infer* mode it computes a type.
 
 | Expression | Rule | Type |
 |---|---|---|
-| `n`, `s`, `()` | — | `Int`, `Str`, `Unit` |
+| `n`, `s`, `()`, `tiwaz`, `naudiz` | — | `Int`, `Str`, `Unit`, `Bool` |
 | `[a, b]` | all elements have one type | `List<T>` |
 | `{k: v}` | all keys one key type, all values one type | `Map<K, V>` |
 | `-x` | `x` is `Int` or `Float` | type of `x` |
@@ -441,12 +454,12 @@ context expects; in *infer* mode it computes a type.
 | `x.f(a)` | method call, see 7.6 | |
 | `\|x: T\| e` | see 7.5 | function type |
 | `(e: T)` | `e` checks against `T` | `T` |
-| `if c { a } else { b }` | `c` is `Bool`; `a` and `b` unify | type of the branches |
-| `if c { a }` | `a` is `()` | `()` |
-| `match e { … }` | see section 8 | one type for every arm |
-| `loop … { … }` | condition is `Bool` | `()` |
+| `isaz c { a } ehwaz { b }` | `c` is `Bool`; `a` and `b` unify | type of the branches |
+| `isaz c { a }` | `a` is `()` | `()` |
+| `mannaz e { … }` | see section 8 | one type for every arm |
+| `raido … { … }` | condition is `Bool` | `()` |
 | `{ … e }` | — | type of `e`, or `()` without a tail |
-| `return`, `break`, `continue` | see 7.7 | `never` |
+| `gebo e`, `berkanan`, `kauna` | see 7.7 | `never` |
 
 **Equality.** A type supports `==` and `!=` unless it contains a function type (E2013).
 **Ordering.** `<`, `<=`, `>` and `>=` are defined for `Int`, `Float` and `Str` only
@@ -457,8 +470,8 @@ context expects; in *infer* mode it computes a type.
 `place = e;` stores `e` in a place: a name, or a field or index path that starts at a
 name. The type of `e` must be the type of the place.
 
-* The name at the root must be declared `mut` (E2010).
-* Parameters are immutable. Make a local copy: `let mut x = x;`.
+* The name at the root must be declared with `uruz` (mutable) (E2010).
+* Parameters are immutable. Make a local copy: `laukaz uruz x = x;`.
 * A value passed to a function belongs to that call. Changing it never changes the
   caller's value.
 * A variable captured by a closure is read-only inside the closure (E2010).
@@ -469,7 +482,7 @@ name. The type of `e` must be the type of the place.
 A closure is a function value: `|x: Int| x * 2`, `|a, b| { a + b }`, `|| 1`.
 
 * Each parameter has an annotated type, or takes its type from the function type the
-  context expects, as an argument of `map` or the right side of an annotated `let`.
+  context expects, as an argument of `map` or the right side of an annotated binding.
   Otherwise it is E2006.
 * The return type is the type of the body, unless declared with `->`.
 * Closures capture by value (section 10).
@@ -484,16 +497,17 @@ named `f` shadows a top-level `f`.
 
 ### 7.7 Control expressions
 
-`return e` has type `never` and must agree with the return type of the enclosing function
-or closure. `return` alone returns `()`. `break` and `continue` have type `never` and
-must be inside a loop. Each of them outside its construct is E2011.
+`gebo e` (return) has type `never` and must agree with the return type of the enclosing
+function or closure. `gebo` alone returns `()`. `berkanan` (break) and `kauna`
+(continue) have type `never` and must be inside a loop. Each of them outside its
+construct is E2011.
 
 `never` is the type of an expression that cannot produce a value. It unifies with every
-type, so a branch that ends in `return` fits anywhere. It cannot be written in a
-program.
+type, so a branch that ends in `gebo` fits anywhere. It cannot be written in a program.
 
-A block whose last statement is a `return`, `break` or `continue`, or an `if` or `match`
-whose branches all are, has type `never`. Otherwise a block without a tail has type `()`.
+A block whose last statement is `gebo`, `berkanan` or `kauna`, or an `isaz` or `mannaz`
+whose branches all end that way, has type `never`. Otherwise a block without a tail has
+type `()`.
 
 ### 7.8 Diverging built-ins
 
@@ -502,7 +516,7 @@ whose branches all are, has type `never`. Otherwise a block without a tail has t
 ## 8. Patterns and match
 
 ```erz
-match n {
+mannaz n {
     0 => \zero(),
     \some(k) => k,
     \red => 1,
@@ -514,7 +528,7 @@ match n {
 |---|---|
 | `_` | anything |
 | a name | anything, and binds it |
-| `n`, `s`, `1.5`, `true`, `false`, `()` | one value, by `==` |
+| `n`, `s`, `1.5`, `tiwaz`, `naudiz`, `()` | one value, by `==` |
 | `V(p, q)` | variant `V` of an enum, or a struct, with `p` and `q` matching its payloads or fields |
 | `v` | a variant without payload, when `v` is such a variant |
 
@@ -525,14 +539,14 @@ Rules:
 
 * Every pattern has the type of the scrutinee (E2003).
 * Arms are tried in order. The first that matches wins.
-* **Exhaustive match.** A `match` must cover every value of the scrutinee's type
-  (E2008): every variant of an enum, both `true` and `false`, or a `_` or a binding
+* **Exhaustive match.** A `mannaz` expression must cover every value of the scrutinee's type
+  (E2008): every variant of an enum, both `tiwaz` and `naudiz`, or a `_` or a binding
   for the other types. The diagnostic lists the missing patterns.
 * **Reachability.** An arm after one that matches everything is E2009.
 * The checker stops with E2016 when proving either property needs more than
   `max_match_work` steps. Add a `_` arm.
 * Each arm is its own scope. Its bindings are not visible in other arms or after the
-  `match`.
+  `mannaz` expression.
 
 ## 9. Evaluation semantics
 
@@ -545,13 +559,13 @@ Rules:
   right operand only when they need it.
 * An assignment evaluates its right side first, then the path of the place from the root
   outward, then stores.
-* `match` evaluates its scrutinee once.
-* `loop x in e { … }` evaluates `e` once and iterates over that value: the elements of a
-  list, the code points of a string, or the keys of a map. Each iteration binds `x`
+* `mannaz` evaluates its scrutinee once.
+* `raido x ingwaz e { … }` evaluates `e` once and iterates over that value: the elements
+  of a list, the code points of a string, or the keys of a map. Each iteration binds `x`
   afresh.
-* `loop c { … }` tests `c` before every iteration. `loop { … }` ends with `break`.
+* `raido c { … }` tests `c` before every iteration. `raido { … }` ends with `berkanan`.
   Every loop evaluates to `()`.
-* A function ends at its tail value or at `return`.
+* A function ends at its tail value or at `gebo`.
 * A loop over a mutable binding iterates the value it saw at the start, because values
   are never shared (section 10).
 
@@ -585,11 +599,11 @@ are not errors.
 
 Every value is an immutable tree that is copied cheaply. Binding a value, passing it,
 returning it or storing it in a list copies it: later changes to one side are never
-visible on the other. Mutable state exists only in a `mut` binding.
+visible on the other. Mutable state exists only in a binding declared with `uruz`.
 
 ### 10.2 Mutation
 
-Changing a `mut` binding, a field of one, or an element of a list or map held by one
+Changing a mutable binding, a field of one, or an element of a list or map held by one
 changes that binding only. Lists and maps are copied when they are changed while also
 being used elsewhere, so no two places ever share a mutable value.
 
@@ -610,7 +624,7 @@ printed with runes, or in ASCII form when the REPL is in `:ascii` mode.
 | Value | Display |
 |---|---|
 | `()` | `()` |
-| `true`, `false` | `ᛏ`, `ᚾ` |
+| `Bool` | the keyword runes `ᛏ` and `ᚾ`; `tiwaz` and `naudiz` in ASCII form |
 | `Int` | decimal, `-` in front |
 | `Float` | shortest text that reads back as the same float; a whole number keeps `.0`, as `1.0`; `NaN`, `inf`, `-inf` |
 | `Str` | the text itself; inside a list, map, struct or variant it is quoted with the escapes of 2.8 |
@@ -630,8 +644,8 @@ Names are ordinary rune identifiers. Every name uses only escape keys, digits an
 so no standard library name contains the letter `c` or `v`. The list is normative: it is
 tested against the code.
 
-The **Grant** column names the grant a function needs (section 13). `mut` in that column
-marks a function that changes its first argument: that argument must be a `mut` binding
+The **Grant** column names the grant a function needs (section 13). `uruz` in that column
+marks a function that changes its first argument: that argument must be a mutable binding
 or a path into one, exactly like the target of an assignment. Every function that can
 fail returns a `Result` or an `Option`; none of them aborts on bad input unless the table
 says so.
@@ -673,11 +687,11 @@ says so.
 | `\parse_int` | ᛈᚨᚱᛊᛖ_ᛁᚾᛏ | `(s: Str) -> Option<Int>` | none | Parses a decimal integer, with optional leading `-`. |
 | `\byte_length` | ᛒᛇᛏᛖ_ᛚᛖᚾᚷᛏᚺ | `(s: Str) -> Int` | none | Number of UTF-8 bytes of `s`. |
 | `\parse_float` | ᛈᚨᚱᛊᛖ_ᚠᛚᛟᚨᛏ | `(s: Str) -> Option<Float>` | none | Parses a float, with optional leading `-`. |
-| `\push` | ᛈᚢᛊᚺ | `(xs: List<a>, x: a) -> Unit` | mut | Appends `x` to `xs`. |
-| `\pop` | ᛈᛟᛈ | `(xs: List<a>) -> Option<a>` | mut | Removes and returns the last element. |
-| `\insert` | ᛁᚾᛊᛖᚱᛏ | `(xs: List<a>, i: Int, x: a) -> Unit` | mut | Inserts `x` at index `i`. `i` must be from 0 to the length. |
-| `\take` | ᛏᚨᚲᛖ | `(xs: List<a>, i: Int) -> a, (m: Map<a, b>, k: a) -> Option<b>` | mut | Removes and returns the element at `i`, or the value of a key (`none` when absent). |
-| `\wipe` | ᚹᛁᛈᛖ | `(xs: List<a>) -> Unit` | mut | Removes every element of `xs`. |
+| `\push` | ᛈᚢᛊᚺ | `(xs: List<a>, x: a) -> Unit` | `uruz` | Appends `x` to `xs`. |
+| `\pop` | ᛈᛟᛈ | `(xs: List<a>) -> Option<a>` | `uruz` | Removes and returns the last element. |
+| `\insert` | ᛁᚾᛊᛖᚱᛏ | `(xs: List<a>, i: Int, x: a) -> Unit` | `uruz` | Inserts `x` at index `i`. `i` must be from 0 to the length. |
+| `\take` | ᛏᚨᚲᛖ | `(xs: List<a>, i: Int) -> a, (m: Map<a, b>, k: a) -> Option<b>` | `uruz` | Removes and returns the element at `i`, or the value of a key (`none` when absent). |
+| `\wipe` | ᚹᛁᛈᛖ | `(xs: List<a>) -> Unit` | `uruz` | Removes every element of `xs`. |
 | `\get` | ᚷᛖᛏ | `(xs: List<a>, i: Int) -> Option<a>, (m: Map<a, b>, k: a) -> Option<b>` | none | Element at `i`, or value of a key, or `none`. |
 | `\append` | ᚨᛈᛈᛖᚾᛞ | `(xs: List<a>, ys: List<a>) -> List<a>` | none | A new list with the elements of `ys` after those of `xs`. |
 | `\flip` | ᚠᛚᛁᛈ | `(xs: List<a>) -> List<a>` | none | A new list with the elements in reverse order. |
@@ -692,7 +706,7 @@ says so.
 | `\map` | ᛗᚨᛈ | `(xs: List<a>, f: (a) -> b) -> List<b>` | none | `f` applied to every element. |
 | `\filter` | ᚠᛁᛚᛏᛖᚱ | `(xs: List<a>, f: (a) -> Bool) -> List<a>` | none | The elements for which `f` returns true. |
 | `\fold` | ᚠᛟᛚᛞ | `(xs: List<a>, init: b, f: (b, a) -> b) -> b` | none | Left fold: `f` over the elements starting from `init`. |
-| `\set` | ᛊᛖᛏ | `(m: Map<a, b>, k: a, v: b) -> Unit` | mut | Inserts or overwrites the value of key `k`. |
+| `\set` | ᛊᛖᛏ | `(m: Map<a, b>, k: a, v: b) -> Unit` | `uruz` | Inserts or overwrites the value of key `k`. |
 | `\keys` | ᚲᛖᛇᛊ | `(m: Map<a, b>) -> List<a>` | none | The keys in insertion order. |
 | `\items` | ᛁᛏᛖᛗᛊ | `(m: Map<a, b>) -> List<b>` | none | The values in insertion order. |
 | `\is_some` | ᛁᛊ_ᛊᛟᛗᛖ | `(o: Option<a>) -> Bool` | none | True for `some`. |
@@ -861,6 +875,15 @@ stack frames.
 
 ```
 error[E2003]: mismatched types: expected `Int`, found `Str`
+  ┌─ fib.erz:3:12
+  │
+3 │ laukaz \n: \int = "seven";
+  │            ^^^^ ^^^^^^^
+  │            |     |
+  │            |     this has type `Str`
+  │            expected `Int` because of this annotation
+
+error[E2003]: mismatched types: expected `Int`, found `Str`
   ┌─ fib.erz:3:9
   │
 3 │ let n: \int = "seven";
@@ -907,7 +930,7 @@ were given on the command line.
 | E2008 | check | non-exhaustive match |
 | E2009 | check | unreachable pattern |
 | E2010 | check | cannot assign to this place |
-| E2011 | check | `return`, `break` or `continue` outside its construct |
+| E2011 | check | `gebo`, `berkanan` or `kauna` outside its construct |
 | E2012 | check | recursive or too deeply nested type |
 | E2013 | check | type cannot be compared |
 | E2014 | check | type has no JSON form |
@@ -968,7 +991,7 @@ directory; `target` and `.git` are skipped. Files are rewritten only when they c
 * **Multi-line input.** A form that is not complete at the end of a line continues on
   the next. The prompt changes until the form is complete.
 * **Persistent bindings.** Top-level bindings, functions and types stay for the session.
-  A trailing expression has its value and type printed. A `let` prints the name, type
+  A trailing expression has its value and type printed. A `laukaz` statement prints the name, type
   and value.
 * **Rune echo.** Input that uses ASCII aliases or escapes is echoed once in runes, in
   canonical layout, before it runs.
