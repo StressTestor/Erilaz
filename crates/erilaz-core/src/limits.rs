@@ -11,6 +11,9 @@ pub const MAX_SOURCE_BYTES: usize = 64 << 20;
 pub const MAX_NESTING_DEPTH: u32 = 256;
 /// How deeply type arguments and struct fields may nest through struct fields. E2012.
 pub const MAX_TYPE_DEPTH: u32 = 128;
+/// How many parts a type may have, counted as often as they stand in it. A type that
+/// repeats its parts would double with every binding. E2012.
+pub const MAX_TYPE_PARTS: u32 = 10_000;
 /// The work budget of the exhaustiveness proof, in steps. E2016.
 pub const MAX_MATCH_WORK: u64 = 1_000_000;
 /// How many Erilaz calls may be nested. E3005.
@@ -23,7 +26,8 @@ pub const MAX_STRING_BYTES: usize = 64 << 20;
 pub const MAX_LIST_LEN: usize = 4_000_000;
 /// The largest map, in entries. E3006.
 pub const MAX_MAP_LEN: usize = 1_000_000;
-/// How deeply `dekode` recurses into a JSON value. An `err`.
+/// How deeply `dekode` recurses into a JSON value, an `err`, and how deep a value
+/// `to_json` makes, E3006.
 pub const MAX_DECODE_DEPTH: u32 = 256;
 /// The nesting limit of the JSON parser. An `err`.
 pub const JSON_MAX_DEPTH: u32 = 128;
@@ -43,6 +47,7 @@ pub const LIMITS: &[(&str, u64)] = &[
     ("max_source_bytes", MAX_SOURCE_BYTES as u64),
     ("max_nesting_depth", MAX_NESTING_DEPTH as u64),
     ("max_type_depth", MAX_TYPE_DEPTH as u64),
+    ("max_type_parts", MAX_TYPE_PARTS as u64),
     ("max_match_work", MAX_MATCH_WORK),
     ("max_call_depth", MAX_CALL_DEPTH as u64),
     ("max_eval_depth", MAX_EVAL_DEPTH as u64),
@@ -87,7 +92,7 @@ mod tests {
         assert!(lookup("max_type_depth").unwrap() < lookup("max_nesting_depth").unwrap());
         assert_eq!(lookup("max_nesting_depth"), Some(256));
         assert_eq!(lookup("nope"), None);
-        assert_eq!(LIMITS.len(), 16);
+        assert_eq!(LIMITS.len(), 17);
     }
 
     #[test]

@@ -3,6 +3,31 @@
 version = 4
 
 [[package]]
+name = "erilaz"
+version = "0.1.0"
+dependencies = [
+ "erilaz-capability",
+ "erilaz-checker",
+ "erilaz-core",
+ "erilaz-fmt",
+ "erilaz-lexer",
+ "erilaz-runtime",
+ "erilaz-syntax",
+]
+
+[[package]]
+name = "erilaz-capability"
+version = "0.1.0"
+
+[[package]]
+name = "erilaz-checker"
+version = "0.1.0"
+dependencies = [
+ "erilaz-core",
+ "erilaz-syntax",
+]
+
+[[package]]
 name = "erilaz-core"
 version = "0.1.0"
 
@@ -20,6 +45,16 @@ name = "erilaz-lexer"
 version = "0.1.0"
 dependencies = [
  "erilaz-core",
+]
+
+[[package]]
+name = "erilaz-runtime"
+version = "0.1.0"
+dependencies = [
+ "erilaz-capability",
+ "erilaz-checker",
+ "erilaz-core",
+ "erilaz-syntax",
 ]
 
 [[package]]

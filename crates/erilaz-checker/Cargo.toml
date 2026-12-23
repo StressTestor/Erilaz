@@ -1,0 +1,9 @@
+[package]
+name = "erilaz-checker"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+erilaz-core = { path = "../erilaz-core" }
+erilaz-syntax = { path = "../erilaz-syntax" }
