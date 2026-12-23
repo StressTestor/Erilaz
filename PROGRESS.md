@@ -19,7 +19,7 @@ run and its output recorded.
 | 0 | `SPEC.md`, `DECISIONS.md` first, before any implementation | done, round 1 |
 | 1 | Lexer (`erilaz-core`, `erilaz-lexer`) | done, round 2 |
 | 2 | Parser (`erilaz-syntax`) | done, round 3 |
-| 3 | Formatter (`erilaz-fmt`) | built, rounds 4 and 5; the search of 1,000,000 programs has not run to its end |
+| 3 | Formatter (`erilaz-fmt`) | built, rounds 4 and 5; 300,000 generated programs pass; the search of 1,000,000 has not run to its end |
 | 4 | Type checker (`erilaz-checker`) | done, round 6 |
 | 5 | Interpreter (`erilaz-runtime`) | done, round 6 |
 | 6 | Standard library and I/O (`erilaz-runtime`, `erilaz-capability`) | done, round 6 |
@@ -37,7 +37,7 @@ Each row names the command that proves it. `scripts/verify.sh` runs them all, an
 | 1 | Format, lints and every test pass | `cargo fmt --all -- --check && cargo clippy --workspace --all-targets -- -D warnings && cargo test --workspace` | proven, round 6 |
 | 2 | Every example runs and matches its expected output, including the expected failure of the denied file read | `cargo test -p erilaz --test examples`, and the step "examples run as expected" of `scripts/verify.sh` | proven, round 6: 12 programs, 24 files; `09_denied` ends with exit code 4 |
 | 3 | For every example the rune form and the ASCII twin parse to the same AST | `cargo test -p erilaz --test examples -- same_ast` | proven, round 6 |
-| 4 | Formatter properties hold under generated input | `cargo test -p erilaz --test fmt_properties` through the command, `cargo test -p erilaz-fmt` for the formatter itself | proven for the 2,000 generated programs in each spelling that the tests draw. SEARCH |
+| 4 | Formatter properties hold under generated input | `cargo test -p erilaz --test fmt_properties` through the command, `cargo test -p erilaz-fmt` for the formatter itself | proven for the 2,000 generated programs in each spelling that the tests draw. A deeper search of 300,000 programs (`ERILAZ_FMT_SEEDS=300000 cargo test --release -p erilaz-fmt --test fmt_props`) ran to its end in round 6 without a failure, on the formatter of `5571335`, which has not changed since. It covers the four seeds of round 5. **The search of 1,000,000 has not been run to its end** on that formatter and is not claimed; stage 3 closes when it has passed |
 | 5 | The type checker rejects a suite of ill-typed programs with the expected diagnostics, and none of them executes | `cargo test -p erilaz --test ill_typed` | proven, round 6: 44 programs, every code from E2001 to E2017, each diagnostic compared as exact text |
 | 6 | Robustness: random bytes, invalid UTF-8, nesting far past the limits never panic or abort | `cargo test -p erilaz --test robustness` | proven, round 6. The test damages 20,000 programs; `ERILAZ_DAMAGE_SEEDS=400000` in release passed too, with 9,785 of them running to their end |
 | 7 | Privilege: no access without a grant; traversal and symlink escapes are denied | `cargo test -p erilaz --test privilege` | proven, round 6 |
@@ -352,6 +352,31 @@ tree from `b4b4fab`.
   three expected outputs, and an audit that took `SourceFile::` for file access.
 * The tests of `erilaz-core` expect 17 limits now and not 16, for the new one.
 
-VERIFY
+Output of `scripts/verify.sh --clean` on `86ca6bb`, the commit before the one that records
+it here:
+
+```text
+clean checkout of 86ca6bb
+ok      1  formatting
+ok      1  lints
+ok      1  every test (229 tests)
+ok      2  examples run as expected
+ok      2  examples, in both spellings (3 tests)
+ok      3  one tree for both spellings (1 tests)
+ok      4  the formatter, by the command (1 tests)
+ok      4  the formatter, on its own (40 tests)
+ok      5  ill-typed programs never run (1 tests)
+ok      6  no input takes it down (7 tests)
+ok      7  grants (9 tests)
+ok      8  nothing unsafe or undone (5 tests)
+ok      9  the spec matches the code (5 tests)
+ok      9  every diagnostic code (31 tests)
+ok      10 PROGRESS.md names its evidence (1 tests)
+ok      11 digests and encodings (21 tests)
+ok         README.md is true (5 tests)
+ok      11 budgets (5 tests)
+
+every check passed
+```
 
 Round 6, by Claude.
