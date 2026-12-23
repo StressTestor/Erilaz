@@ -205,6 +205,14 @@ A keyword is spelled by its ASCII alias, the name of its rune. Where an entry be
 | Examples are driven by `examples/MANIFEST`. | One list serves the verify script and the test. | `examples/MANIFEST`. |
 | `scripts/verify.sh` runs every check, reports all failures, and exits nonzero if any failed. | One run shows everything that is broken. | `scripts/verify.sh`. |
 
+## Identity
+
+| Choice | Reason | Isolated in |
+|---|---|---|
+| The color of the language is `#948810`, golden lichen. It is the color for the logo, the README and, later, the `color` field of a GitHub Linguist entry. | The owner, 2026-12-22. Lichen grows on runestones. Of the 726 colors in Linguist's `languages.yml` on that day none is the same; the nearest is Jai (`#ab8b4b`), 10.5 away by CIEDE2000, and the nearest widely used language is Java, 17.1 away. Contrast is 3.6:1 on white and 5.2:1 on GitHub's dark background (`#0d1117`): enough for a dot or a bar, too low for body text. | This row. Nothing in the tree reads it yet. |
+| A dark red (`#B0351C`, after the red lead found on painted runestones) was considered first and dropped. | Blood asks Linguist for `#cf1020` (github-linguist/linguist#8427, a draft on 2026-12-22), 6.9 away. | Not in the tree. |
+| No Linguist entry is requested yet. | Linguist asks for at least 2,000 indexed files with the extension in the last year, forks excluded. `.erz` was unclaimed there on 2026-12-22. | Not in the tree. |
+
 ## Owner review
 
 The default decisions of brief section 3, copied so each is easy to revisit. The status column says what the tree holds today; nothing here is claimed ahead of the stage that builds it.
