@@ -1,0 +1,5 @@
+error[E2014]: the type `List<Sealed>` has no JSON form
+  ┌─ E2014_sealed_has_no_json.erz:2:14
+  │
+2 │ laukaz \xx = \to_json([\seal("a")]);
+  │              ^^^^^^^^

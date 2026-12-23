@@ -1,0 +1,7 @@
+error[E2001]: unknown name `ᚾᛟᛏᚺᛁᚾᚷ` (`\nothing`)
+  ┌─ E2001_unknown_name.erz:2:10
+  │
+2 │ \println(\nothing);
+  │          ^^^^^^^^
+  │
+  ╰ note: it starts with the keyword ᚾ (`naudiz`): put a space after the keyword to write `ᚾ ᛟᛏᚺᛁᚾᚷ`

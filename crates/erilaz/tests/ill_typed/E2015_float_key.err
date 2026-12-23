@@ -1,0 +1,7 @@
+error[E2015]: `Float` cannot be the type of a map key
+  ┌─ E2015_float_key.erz:2:14
+  │
+2 │ laukaz \xx = {1.5: "a"};
+  │              ^^^^^^^^^^
+  │
+  ╰ note: a key is an `Int`, a `Str` or a `Bool`

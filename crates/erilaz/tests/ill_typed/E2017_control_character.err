@@ -1,0 +1,5 @@
+error[E2017]: a path cannot hold a control character
+  ┌─ E2017_control_character.erz:2:21
+  │
+2 │ laukaz \xx: \path = "a\nb";
+  │                     ^^^^^^

@@ -1,0 +1,5 @@
+error[E2013]: values of type `ᛚᛟᚷᛁᚾ (\login)` cannot be compared with `==`
+  ┌─ E2013_sealed_is_not_equal.erz:4:15
+  │
+4 │ \println(\str(\xx == \xx));
+  │               ^^^^^^^^^^

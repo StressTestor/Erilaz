@@ -1,0 +1,4 @@
+\println("RAN");
+sowilo \login { \name: \str, \word: \sealed }
+laukaz \xx = \login("a", \seal("b"));
+\println(\str(\xx == \xx));

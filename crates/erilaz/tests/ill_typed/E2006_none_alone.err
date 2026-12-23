@@ -1,0 +1,7 @@
+error[E2006]: cannot infer the type of this
+  ┌─ E2006_none_alone.erz:2:19
+  │
+2 │ laukaz uruz \xx = \none; \xx = \some(1);
+  │                   ^^^^^
+  │
+  ╰ note: annotate the binding, or ascribe the expression: `(\none: \option<\int>)`

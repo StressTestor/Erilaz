@@ -1,0 +1,2 @@
+\println("RAN");
+fehu \fib(\nn: \int) -> \int { \gfib }

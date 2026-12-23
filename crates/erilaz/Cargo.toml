@@ -1,0 +1,16 @@
+[package]
+name = "erilaz"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+description = "A statically typed programming language written in Norse runes"
+repository = "https://github.com/StressTestor/Erilaz"
+
+[dependencies]
+erilaz-core = { path = "../erilaz-core" }
+erilaz-lexer = { path = "../erilaz-lexer" }
+erilaz-syntax = { path = "../erilaz-syntax" }
+erilaz-fmt = { path = "../erilaz-fmt" }
+erilaz-checker = { path = "../erilaz-checker" }
+erilaz-capability = { path = "../erilaz-capability" }
+erilaz-runtime = { path = "../erilaz-runtime" }

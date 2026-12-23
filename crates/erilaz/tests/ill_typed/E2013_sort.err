@@ -1,0 +1,5 @@
+error[E2013]: values of type `Bool` have no order
+  ┌─ E2013_sort.erz:2:22
+  │
+2 │ laukaz \xs = [tiwaz].\sort();
+  │                      ^^^^^

@@ -1,0 +1,5 @@
+error[E2002]: `ᛁᚾᛏ` (`\int`) is a built-in type
+  ┌─ E2002_builtin_type.erz:2:8
+  │
+2 │ sowilo \int { \xx: \int }
+  │        ^^^^

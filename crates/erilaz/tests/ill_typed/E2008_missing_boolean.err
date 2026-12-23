@@ -1,0 +1,6 @@
+error[E2008]: this match does not cover `naudiz`
+  ┌─ E2008_missing_boolean.erz:2:8
+  │
+2 │ mannaz 1 == 2 { tiwaz => 1, };
+  │        ^^^^^^
+  │        a value of type `Bool`

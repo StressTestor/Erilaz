@@ -1,0 +1,6 @@
+error[E2008]: this match does not cover `\blue`, `\green(_)`
+  ┌─ E2008_missing_variant.erz:4:8
+  │
+4 │ mannaz \xx { \red => 1, \green(0) => 2, };
+  │        ^^^
+  │        a value of type `ᚺᚢᛖ (\hue)`

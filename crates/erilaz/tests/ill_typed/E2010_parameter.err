@@ -1,0 +1,7 @@
+error[E2010]: cannot assign to `ᚾᚾ` (`\nn`)
+  ┌─ E2010_parameter.erz:2:31
+  │
+2 │ fehu \ff(\nn: \int) -> \int { \nn = 2; \nn }
+  │                               ^^^
+  │
+  ╰ note: it is not mutable: declare it with `laukaz uruz`

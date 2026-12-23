@@ -1,0 +1,7 @@
+error[E4001]: the script may not read "/etc/passwd"
+  ┌─ examples/09_denied.erz:3:10
+  │
+3 │ ᛚ ᛏᛖᚦᛏ = ᚱᛖᚨᛞ_ᛏᛖᚦᛏ("/etc/passwd");
+  │          ^^^^^^^^^^^^^^^^^^^^^^^^
+  │
+  ╰ note: no grant covers it: start erilaz with `--allow-read=<path>`

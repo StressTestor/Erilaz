@@ -1,0 +1,5 @@
+error[E2011]: `gebo` (ᚷ) outside a function
+  ┌─ E2011_return_outside.erz:2:1
+  │
+2 │ gebo 1;
+  │ ^^^^^^

@@ -1,0 +1,2 @@
+\println("RAN");
+laukaz \xs = [1]; \xs.\push(2);

@@ -1,0 +1,10 @@
+error[E2003]: mismatched types: expected `Int`, found `()`
+  ┌─ E2003_missing_result.erz:2:6
+  │
+2 │ fehu \ff(\nn: \int) -> \int { \nn + 1; }
+  │      ^^^               ^^^^
+  │      |                 |
+  │      |                 the function returns `Int`
+  │      this has type `()`
+  │
+  ╰ note: the body ends without a value: leave out the last `;`, or use `gebo`

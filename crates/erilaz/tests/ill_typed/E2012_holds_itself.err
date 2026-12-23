@@ -1,0 +1,7 @@
+error[E2012]: the type `ᚨᚨ` (`\aa`) holds itself, so no value of it could be built
+  ┌─ E2012_holds_itself.erz:2:8
+  │
+2 │ sowilo \aa { \inner: \bb }
+  │        ^^^
+  │
+  ╰ note: put the inner value in an `\option`, a `\list` or a `\map`

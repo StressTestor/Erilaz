@@ -1,0 +1,5 @@
+error[E2001]: a value of type `ᛈᛟᛁᚾᛏ (\point)` has no field `ᛇᛇ` (`\yy`)
+  ┌─ E2001_no_such_field.erz:3:25
+  │
+3 │ \println(\str(\point(1).\yy));
+  │                         ^^^

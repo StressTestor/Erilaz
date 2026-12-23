@@ -1,0 +1,5 @@
+error[E2014]: the type `Map<Int, Int>` has no JSON form
+  ┌─ E2014_map_with_int_keys.erz:2:14
+  │
+2 │ laukaz \xx = \to_json({1: 2});
+  │              ^^^^^^^^

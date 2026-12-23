@@ -1,0 +1,14 @@
+# Reading a file needs a grant: --allow-read=examples/data
+# A script can touch nothing it was not given at launch.
+ᛗ ᚱᛖᚨᛞ_ᛏᛖᚦᛏ("examples/data/stones.txt") {
+    ᛟᚲ(ᛏᛖᚦᛏ) => {
+        ᚱ ᛚᛁᚾᛖ ᛜ ᛏᛖᚦᛏ.ᛏᚱᛁᛗ().ᛊᛈᛚᛁᛏ("\n") {
+            ᛚ ᚹᛟᚱᛞᛊ = ᛚᛁᚾᛖ.ᛊᛈᛚᛁᛏ(" ");
+            ᛈᚱᛁᚾᛏᛚᚾ(ᚹᛟᚱᛞᛊ[0] + " was carved around " + ᚹᛟᚱᛞᛊ[1]);
+        }
+    }
+    ᛖᚱᚱ(ᚹᚺᛇ) => ᛈᚱᛁᚾᛏᛚᚾ("no stones: " + ᚹᚺᛇ),
+}
+
+# A file that is not there is an ordinary failure, inside the grant.
+ᛈᚱᛁᚾᛏᛚᚾ(ᛊᛏᚱ(ᚱᛖᚨᛞ_ᛏᛖᚦᛏ("examples/data/lost.txt")));

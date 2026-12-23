@@ -1,0 +1,5 @@
+error[E2005]: `ᛚᛁᛊᛏ` (`\list`) takes 1 type argument, and 2 were given
+  ┌─ E2005_type_arguments.erz:2:13
+  │
+2 │ laukaz \xx: \list<\int, \str> = [];
+  │             ^^^^^^^^^^^^^^^^^

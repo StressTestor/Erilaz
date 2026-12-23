@@ -1,0 +1,29 @@
+# JSON is a type of its own. It becomes a typed value by decoding, which can fail, and
+# says where.
+sowilo \rune_stone {
+    \name: \str,
+    \year: \int,
+    \found: \option<\str>,
+    \tags: \list<\str>,
+}
+
+laukaz \papers = [
+    `{"name": "Rök", "year": 800, "found": "Östergötland", "tags": ["long", "riddle"]}`,
+    `{"name": "Eggja", "year": 650, "tags": []}`,
+    `{"name": "Jelling", "year": "965", "tags": []}`,
+    `{"name": "Kylver", "year": 400, "tags": ["row", 24]}`,
+    `{"name": "Tune", "year": 400, "tags": [], "admin": true}`,
+    `{"name": "Björketorp", "name": "twice"}`,
+    `{"name": "Istaby",}`,
+];
+
+raido \text ingwaz \papers {
+    laukaz \stone: \result<\rune_stone, \str> = mannaz \json_parse(\text) {
+        \ok(\json) => \dekode(\json),
+        \err(\why) => \err(\why),
+    };
+    mannaz \stone {
+        \ok(\stone) => \println("ok     " + \stone.\name + ": " + \json_str(\to_json(\stone))),
+        \err(\why) => \println("error  " + \why),
+    }
+}

@@ -1,0 +1,5 @@
+error[E2007]: `ᚠᚠ` (`\ff`) takes 2 arguments, and 1 was given
+  ┌─ E2007_too_few.erz:3:15
+  │
+3 │ \println(\str(\ff(1)));
+  │               ^^^^^^

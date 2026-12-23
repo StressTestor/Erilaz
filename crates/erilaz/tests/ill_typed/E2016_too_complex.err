@@ -1,0 +1,7 @@
+error[E2016]: this match is too complex to check
+  ┌─ E2016_too_complex.erz:4:3
+  │
+4 │   mannaz \xx {
+  │   ^^^^^^^^^^^^
+  │
+  ╰ note: add a `_` arm, or split the match

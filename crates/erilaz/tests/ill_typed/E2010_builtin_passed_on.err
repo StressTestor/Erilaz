@@ -1,0 +1,5 @@
+error[E2010]: `ᛈᚢᛊᚺ` (`\push`) changes its first argument, so it can only be called, not passed on
+  ┌─ E2010_builtin_passed_on.erz:2:14
+  │
+2 │ laukaz \ff = \push;
+  │              ^^^^^

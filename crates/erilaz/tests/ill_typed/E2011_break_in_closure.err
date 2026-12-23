@@ -1,0 +1,5 @@
+error[E2011]: `berkanan` (ᛒ) outside a loop
+  ┌─ E2011_break_in_closure.erz:2:25
+  │
+2 │ raido { laukaz \ff = || berkanan; berkanan; }
+  │                         ^^^^^^^^

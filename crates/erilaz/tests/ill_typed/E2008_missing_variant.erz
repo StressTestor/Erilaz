@@ -1,0 +1,4 @@
+\println("RAN");
+ansuz \hue { \red, \green(\int), \blue }
+laukaz \xx = \red;
+mannaz \xx { \red => 1, \green(0) => 2, };

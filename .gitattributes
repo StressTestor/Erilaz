@@ -1,0 +1,3 @@
+*.erz text eol=lf
+*.err text eol=lf
+*.out text eol=lf

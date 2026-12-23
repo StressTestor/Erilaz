@@ -1,0 +1,3 @@
+\println("RAN");
+fehu \ff() -> \int { 1 }
+fehu \ff() -> \int { 2 }

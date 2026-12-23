@@ -1,0 +1,29 @@
+# JSON is a type of its own. It becomes a typed value by decoding, which can fail, and
+# says where.
+ᛊ ᚱᚢᚾᛖ_ᛊᛏᛟᚾᛖ {
+    ᚾᚨᛗᛖ: ᛊᛏᚱ,
+    ᛇᛖᚨᚱ: ᛁᚾᛏ,
+    ᚠᛟᚢᚾᛞ: ᛟᛈᛏᛁᛟᚾ<ᛊᛏᚱ>,
+    ᛏᚨᚷᛊ: ᛚᛁᛊᛏ<ᛊᛏᚱ>,
+}
+
+ᛚ ᛈᚨᛈᛖᚱᛊ = [
+    `{"name": "Rök", "year": 800, "found": "Östergötland", "tags": ["long", "riddle"]}`,
+    `{"name": "Eggja", "year": 650, "tags": []}`,
+    `{"name": "Jelling", "year": "965", "tags": []}`,
+    `{"name": "Kylver", "year": 400, "tags": ["row", 24]}`,
+    `{"name": "Tune", "year": 400, "tags": [], "admin": true}`,
+    `{"name": "Björketorp", "name": "twice"}`,
+    `{"name": "Istaby",}`,
+];
+
+ᚱ ᛏᛖᚦᛏ ᛜ ᛈᚨᛈᛖᚱᛊ {
+    ᛚ ᛊᛏᛟᚾᛖ: ᚱᛖᛊᚢᛚᛏ<ᚱᚢᚾᛖ_ᛊᛏᛟᚾᛖ, ᛊᛏᚱ> = ᛗ ᛃᛊᛟᚾ_ᛈᚨᚱᛊᛖ(ᛏᛖᚦᛏ) {
+        ᛟᚲ(ᛃᛊᛟᚾ) => ᛞᛖᚲᛟᛞᛖ(ᛃᛊᛟᚾ),
+        ᛖᚱᚱ(ᚹᚺᛇ) => ᛖᚱᚱ(ᚹᚺᛇ),
+    };
+    ᛗ ᛊᛏᛟᚾᛖ {
+        ᛟᚲ(ᛊᛏᛟᚾᛖ) => ᛈᚱᛁᚾᛏᛚᚾ("ok     " + ᛊᛏᛟᚾᛖ.ᚾᚨᛗᛖ + ": " + ᛃᛊᛟᚾ_ᛊᛏᚱ(ᛏᛟ_ᛃᛊᛟᚾ(ᛊᛏᛟᚾᛖ))),
+        ᛖᚱᚱ(ᚹᚺᛇ) => ᛈᚱᛁᚾᛏᛚᚾ("error  " + ᚹᚺᛇ),
+    }
+}

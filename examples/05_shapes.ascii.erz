@@ -1,0 +1,20 @@
+# Enums with payloads, and a match that must handle every variant.
+ansuz \shape {
+    \dot,
+    \box(\float, \float),
+    \ring(\float),
+    \group(\list<\shape>),
+}
+
+fehu \area(\shape: \shape) -> \float {
+    mannaz \shape {
+        \dot => 0.0,
+        \box(\width, \height) => \width * \height,
+        \ring(\radius) => 3.14159 * \radius * \radius,
+        \group(\parts) => \parts.\map(\area).\fold(0.0, |\total, \one| \total + \one),
+    }
+}
+
+laukaz \house = \group([\box(4.0, 3.0), \group([\ring(0.5), \dot])]);
+\println(\str(\house));
+\println("area = " + \str(\area(\house)));

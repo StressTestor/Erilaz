@@ -1,0 +1,8 @@
+error[E2006]: cannot infer the type of this
+  ┌─ E2006_closure_parameter.erz:2:15
+  │
+2 │ laukaz \ff = |\xx| \xx + 1;
+  │               ^^^
+  │
+  ╰ note: annotate the binding, or ascribe the expression: `(\none: \option<\int>)`
+  ╰ note: give the parameter a type: `\xx: \int`

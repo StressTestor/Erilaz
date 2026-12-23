@@ -1,0 +1,25 @@
+# Structs, and what value semantics means: a copy is a copy.
+sowilo \point {
+    \xx: \int,
+    \yy: \int,
+}
+sowilo \ship {
+    \name: \str,
+    \at: \point,
+    \rowers: \int,
+}
+
+# Any function whose first parameter fits can be called as a method.
+fehu \sail(\ship: \ship, \by: \point) -> \ship {
+    laukaz uruz \at_sea = \ship;
+    \at_sea.\at.\xx = \at_sea.\at.\xx + \by.\xx;
+    \at_sea.\at.\yy = \at_sea.\at.\yy + \by.\yy;
+    \at_sea
+}
+
+laukaz \skidbladnir = \ship("Skidbladnir", \point(0, 0), 32);
+laukaz \later = \skidbladnir.\sail(\point(3, 4)).\sail(\point(1, 1));
+
+\println(\str(\skidbladnir));
+\println(\str(\later));
+\println(\str(\skidbladnir.\at == \point(0, 0)));

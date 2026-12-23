@@ -1,0 +1,7 @@
+error[E2015]: `List<Int>` cannot be the type of a map key
+  ┌─ E2015_written.erz:2:18
+  │
+2 │ laukaz \xx: \map<\list<\int>, \int> = {};
+  │                  ^^^^^^^^^^^
+  │
+  ╰ note: a key is an `Int`, a `Str` or a `Bool`

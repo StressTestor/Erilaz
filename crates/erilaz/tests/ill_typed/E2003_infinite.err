@@ -1,0 +1,8 @@
+error[E2003]: mismatched types: expected `_`, found `List<_>`
+  ┌─ E2003_infinite.erz:2:59
+  │
+2 │ laukaz \xs = [1].\map(|\nn| [\nn]).\fold([], |\akk, \xx| [\akk]);
+  │                                                           ^^^^
+  │                                                           this has type `List<_>`
+  │
+  ╰ note: the type would contain itself

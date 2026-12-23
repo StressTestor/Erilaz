@@ -1,0 +1,5 @@
+error[E2007]: `ᛈᚱᛁᚾᛏᛚᚾ` (`\println`) takes 1 argument, and 2 were given
+  ┌─ E2007_builtin.erz:2:1
+  │
+2 │ \println("a", "b");
+  │ ^^^^^^^^^^^^^^^^^^

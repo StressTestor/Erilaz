@@ -1,0 +1,5 @@
+error[E2014]: the type `Path` has no JSON form
+  ┌─ E2014_dekode_a_path.erz:2:63
+  │
+2 │ laukaz \xx: \result<\path, \str> = \json_parse("1").\unwrap().\dekode();
+  │                                                               ^^^^^^^

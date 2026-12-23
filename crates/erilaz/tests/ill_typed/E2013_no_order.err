@@ -1,0 +1,5 @@
+error[E2013]: values of type `List<Int>` have no order
+  ┌─ E2013_no_order.erz:2:15
+  │
+2 │ \println(\str([1] < [2]));
+  │               ^^^^^^^^^

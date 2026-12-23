@@ -1,0 +1,4 @@
+12 -> 3
+6 -> error: 3 is odd
+7 -> error: 7 is odd
+seven -> error: "seven" is not a number

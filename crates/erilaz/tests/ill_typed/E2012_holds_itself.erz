@@ -1,0 +1,3 @@
+\println("RAN");
+sowilo \aa { \inner: \bb }
+sowilo \bb { \inner: \aa }

@@ -1,0 +1,8 @@
+error[E2003]: mismatched types: expected `Int`, found `Str`
+  ┌─ E2003_annotation.erz:2:13
+  │
+2 │ laukaz \xx: \int = "seven";
+  │             ^^^^   ^^^^^^^
+  │             |      |
+  │             |      this has type `Str`
+  │             expected `Int` because of this annotation

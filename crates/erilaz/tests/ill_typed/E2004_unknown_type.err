@@ -1,0 +1,5 @@
+error[E2004]: unknown type `ᚾᚢᛗᛒᛖᚱ` (`\number`)
+  ┌─ E2004_unknown_type.erz:2:13
+  │
+2 │ laukaz \xx: \number = 1;
+  │             ^^^^^^^

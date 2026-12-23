@@ -1,0 +1,2 @@
+\println("RAN");
+laukaz uruz \nn = 1; laukaz \ff = || { \nn = 2; };

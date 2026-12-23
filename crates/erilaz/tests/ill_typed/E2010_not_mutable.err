@@ -1,0 +1,7 @@
+error[E2010]: cannot change `ᚦᛊ` (`\xs`)
+  ┌─ E2010_not_mutable.erz:2:19
+  │
+2 │ laukaz \xs = [1]; \xs.\push(2);
+  │                   ^^^
+  │
+  ╰ note: it is not mutable: declare it with `laukaz uruz`

@@ -1,0 +1,29 @@
+# There is no null and there are no exceptions. Absence is an `\option`, failure is a
+# `\result`, and the type checker makes sure that neither is overlooked.
+fehu \half(\nn: \int) -> \result<\int, \str> {
+    isaz \nn % 2 == 0 {
+        \ok(\nn / 2)
+    } ehwaz {
+        \err(\str(\nn) + " is odd")
+    }
+}
+
+fehu \quarter(\text: \str) -> \result<\int, \str> {
+    laukaz \number = mannaz \parse_int(\text) {
+        \some(\nn) => \nn,
+        \none => gebo \err(\show(\text) + " is not a number"),
+    };
+    mannaz \half(\number) {
+        \ok(\nn) => \half(\nn),
+        \err(\why) => \err(\why),
+    }
+}
+
+raido \text ingwaz ["12", "6", "7", "seven"] {
+    \println(
+        mannaz \quarter(\text) {
+            \ok(\nn) => \text + " -> " + \str(\nn),
+            \err(\why) => \text + " -> error: " + \why,
+        },
+    );
+}

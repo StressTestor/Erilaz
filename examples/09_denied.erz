@@ -1,0 +1,4 @@
+# The same call without a grant ends the program: exit code 4.
+ᛈᚱᛁᚾᛏᛚᚾ("reading something that is none of our business");
+ᛚ ᛏᛖᚦᛏ = ᚱᛖᚨᛞ_ᛏᛖᚦᛏ("/etc/passwd");
+ᛈᚱᛁᚾᛏᛚᚾ("this line is never reached: " + ᛊᛏᚱ(ᛏᛖᚦᛏ));

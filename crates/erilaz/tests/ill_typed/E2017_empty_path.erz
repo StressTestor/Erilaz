@@ -1,0 +1,2 @@
+\println("RAN");
+laukaz \xx = \read_text("");

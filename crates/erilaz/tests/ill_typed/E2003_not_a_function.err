@@ -1,0 +1,5 @@
+error[E2003]: mismatched types: `Int` is not a function and cannot be called
+  ┌─ E2003_not_a_function.erz:2:17
+  │
+2 │ laukaz \xx = 1; \xx(2);
+  │                 ^^^

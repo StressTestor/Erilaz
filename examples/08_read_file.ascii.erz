@@ -1,0 +1,14 @@
+# Reading a file needs a grant: --allow-read=examples/data
+# A script can touch nothing it was not given at launch.
+mannaz \read_text("examples/data/stones.txt") {
+    \ok(\text) => {
+        raido \line ingwaz \text.\trim().\split("\n") {
+            laukaz \words = \line.\split(" ");
+            \println(\words[0] + " was carved around " + \words[1]);
+        }
+    }
+    \err(\why) => \println("no stones: " + \why),
+}
+
+# A file that is not there is an ordinary failure, inside the grant.
+\println(\str(\read_text("examples/data/lost.txt")));

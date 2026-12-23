@@ -1,0 +1,6 @@
+error[E2008]: this match does not cover `_`
+  ┌─ E2008_integers_need_a_rest.erz:2:8
+  │
+2 │ mannaz 3 { 1 => "a", 2 => "b", };
+  │        ^
+  │        a value of type `Int`

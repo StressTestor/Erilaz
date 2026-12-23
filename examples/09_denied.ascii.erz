@@ -1,0 +1,4 @@
+# The same call without a grant ends the program: exit code 4.
+\println("reading something that is none of our business");
+laukaz \text = \read_text("/etc/passwd");
+\println("this line is never reached: " + \str(\text));

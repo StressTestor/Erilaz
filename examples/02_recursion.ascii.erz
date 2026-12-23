@@ -1,0 +1,17 @@
+# Recursion: every function declares its parameter types and its return type.
+fehu \fib(\nn: \int) -> \int {
+    isaz \nn < 2 {
+        gebo \nn;
+    }
+    \fib(\nn - 1) + \fib(\nn - 2)
+}
+
+fehu \hanoi(\disks: \int, \from: \str, \to: \str, \spare: \str) -> \int {
+    isaz \disks == 0 {
+        gebo 0;
+    }
+    \hanoi(\disks - 1, \from, \spare, \to) + 1 + \hanoi(\disks - 1, \spare, \to, \from)
+}
+
+\println("fib(20) = " + \str(\fib(20)));
+\println("moves for 10 disks = " + \str(\hanoi(10, "a", "b", "z")));

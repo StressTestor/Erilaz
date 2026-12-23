@@ -1,0 +1,3 @@
+\println("RAN");
+fehu \ff(\aa: \int, \bb: \int) -> \int { \aa + \bb }
+\println(\str(\ff(1)));

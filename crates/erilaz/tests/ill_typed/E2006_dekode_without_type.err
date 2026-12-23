@@ -1,0 +1,7 @@
+error[E2006]: cannot infer the type of this
+  ┌─ E2006_dekode_without_type.erz:2:41
+  │
+2 │ laukaz \xx = \json_parse("1").\unwrap().\dekode();
+  │                                         ^^^^^^^
+  │
+  ╰ note: annotate the binding, or ascribe the expression: `(\none: \option<\int>)`

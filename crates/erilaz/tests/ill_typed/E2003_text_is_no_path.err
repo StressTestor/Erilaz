@@ -1,0 +1,8 @@
+error[E2003]: mismatched types: expected `Path`, found `Str`
+  ┌─ E2003_text_is_no_path.erz:3:27
+  │
+3 │ laukaz \text = \read_text(\name);
+  │                           ^^^^^
+  │                           this has type `Str`
+  │
+  ╰ note: `\to_path` makes a path of a text, and can refuse it

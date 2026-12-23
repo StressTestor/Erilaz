@@ -1,0 +1,9 @@
+# A third way to write an integer: Younger Futhark digits after `0y`.
+# The mapping from 0 to F is this language's own convention, not history.
+# (There is no rune for `c`, so the color is spelled `\likhen`.)
+ᛚ ᛚᛁᚲᚺᛖᚾ = 0yᛅᚱᛁᛁᚢᚠ;
+ᚠ ᛈᚨᚱᛏ(ᚾᚢᛗᛒᛖᚱ: ᛁᚾᛏ, ᛊᚺᛁᚠᛏ: ᛁᚾᛏ) -> ᛊᛏᚱ {
+    ᛊᛏᚱ(ᛒᛁᛏ_ᚨᚾᛞ(ᛊᚺᛁᚠᛏ_ᚱᛁᚷᚺᛏ(ᚾᚢᛗᛒᛖᚱ, ᛊᚺᛁᚠᛏ), 0yᛦᛦ))
+}
+ᛈᚱᛁᚾᛏᛚᚾ("lichen is rgb(" + [ᛈᚨᚱᛏ(ᛚᛁᚲᚺᛖᚾ, 16), ᛈᚨᚱᛏ(ᛚᛁᚲᚺᛖᚾ, 8), ᛈᚨᚱᛏ(ᛚᛁᚲᚺᛖᚾ, 0)].ᛃᛟᛁᚾ(", ") + ")");
+ᛈᚱᛁᚾᛏᛚᚾ(ᛊᛏᚱ(ᛚᛁᚲᚺᛖᚾ == 0x948810));

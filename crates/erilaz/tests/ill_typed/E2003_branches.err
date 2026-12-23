@@ -1,0 +1,6 @@
+error[E2003]: mismatched types: expected `Int`, found `Str`
+  ┌─ E2003_branches.erz:2:37
+  │
+2 │ laukaz \xx = isaz tiwaz { 1 } ehwaz { "one" };
+  │                                     ^^^^^^^^^
+  │                                     this has type `Str`

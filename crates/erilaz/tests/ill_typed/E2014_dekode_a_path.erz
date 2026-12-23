@@ -1,0 +1,2 @@
+\println("RAN");
+laukaz \xx: \result<\path, \str> = \json_parse("1").\unwrap().\dekode();

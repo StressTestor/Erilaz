@@ -1,0 +1,2 @@
+\println("RAN");
+mannaz 3 { 1 => "a", 2 => "b", };

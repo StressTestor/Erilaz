@@ -1,0 +1,7 @@
+error[E2001]: this function uses `ᛒᚨᛊᛖ` (`\base`), which has no value yet here
+  ┌─ E2001_used_too_early.erz:2:15
+  │
+2 │ \println(\str(\later()));
+  │               ^^^^^^
+  │
+  ╰ note: move the binding above this statement

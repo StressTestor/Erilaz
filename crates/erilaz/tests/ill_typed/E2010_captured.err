@@ -1,0 +1,7 @@
+error[E2010]: cannot assign to `ᚾᚾ` (`\nn`)
+  ┌─ E2010_captured.erz:2:40
+  │
+2 │ laukaz uruz \nn = 1; laukaz \ff = || { \nn = 2; };
+  │                                        ^^^
+  │
+  ╰ note: a closure holds copies of the variables it uses, and they are read-only

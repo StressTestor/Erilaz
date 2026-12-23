@@ -1,0 +1,5 @@
+error[E2013]: values of type `(Float) -> Float` cannot be compared with `==`
+  ┌─ E2013_functions_are_not_equal.erz:2:15
+  │
+2 │ \println(\str(\sqrt == \floor));
+  │               ^^^^^^^^^^^^^^^

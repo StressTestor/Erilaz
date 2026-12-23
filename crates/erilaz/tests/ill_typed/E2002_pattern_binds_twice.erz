@@ -1,0 +1,3 @@
+\println("RAN");
+sowilo \pair { \aa: \int, \bb: \int }
+mannaz \pair(1, 2) { \pair(\xx, \xx) => \println("same"), }

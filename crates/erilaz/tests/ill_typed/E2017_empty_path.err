@@ -1,0 +1,5 @@
+error[E2017]: a path cannot be empty
+  ┌─ E2017_empty_path.erz:2:25
+  │
+2 │ laukaz \xx = \read_text("");
+  │                         ^^

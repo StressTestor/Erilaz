@@ -1,0 +1,10 @@
+error[E2002]: the name `ᚠᚠ` (`\ff`) is declared twice
+  ┌─ E2002_declared_twice.erz:3:6
+  │
+3 │ fehu \ff() -> \int { 2 }
+  │      ^^^
+  │      declared again here
+  │
+2 │ fehu \ff() -> \int { 1 }
+  │      ^^^
+  │      first declared here

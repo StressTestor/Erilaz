@@ -1,0 +1,7 @@
+error[E2001]: unknown name `ᚷᚠᛁᛒ` (`\gfib`)
+  ┌─ E2001_missing_space.erz:2:32
+  │
+2 │ fehu \fib(\nn: \int) -> \int { \gfib }
+  │                                ^^^^^
+  │
+  ╰ note: it starts with the keyword ᚷ (`gebo`): put a space after the keyword to write `ᚷ ᚠᛁᛒ`

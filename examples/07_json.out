@@ -1,0 +1,7 @@
+ok     Rök: {"name":"Rök","year":800,"found":"Östergötland","tags":["long","riddle"]}
+ok     Eggja: {"name":"Eggja","year":650,"found":null,"tags":[]}
+error  field `year`: expected an int, found a str
+error  field `tags`: element 1: expected a str, found an int
+error  unknown field "admin"
+error  line 1, column 24: this key stands twice in one object
+error  line 1, column 19: expected a key in double quotes

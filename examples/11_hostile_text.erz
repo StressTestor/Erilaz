@@ -1,0 +1,11 @@
+# Text from outside cannot drive the terminal, climb out of a directory, or hide.
+ᛚ ᚾᚨᛗᛖ = "invoice\u{202e}gpj.exe";
+ᛈᚱᛁᚾᛏᛚᚾ(ᛊᚺᛟᚹ(ᚾᚨᛗᛖ));
+
+ᛚ ᛚᛁᚾᛖ = "\u{1b}[2J\u{1b}[1;1Hall is well";
+ᛈᚱᛁᚾᛏᛚᚾ(ᛚᛁᚾᛖ);
+
+ᛚ ᛒᚨᛊᛖ: ᛈᚨᛏᚺ = "uploads";
+ᚱ ᚹᚨᚾᛏᛖᛞ ᛜ ["report.txt", "2026/june.txt", "../../etc/passwd", "/etc/passwd", ""] {
+    ᛈᚱᛁᚾᛏᛚᚾ(ᛊᚺᛟᚹ(ᚹᚨᚾᛏᛖᛞ) + " -> " + ᛊᛏᚱ(ᛒᚨᛊᛖ.ᛃᛟᛁᚾ_ᛈᚨᛏᚺ(ᚹᚨᚾᛏᛖᛞ)));
+}

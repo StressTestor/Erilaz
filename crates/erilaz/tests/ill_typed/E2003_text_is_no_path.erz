@@ -1,0 +1,3 @@
+\println("RAN");
+laukaz \name = "in.txt";
+laukaz \text = \read_text(\name);

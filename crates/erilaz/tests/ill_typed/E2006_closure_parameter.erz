@@ -1,0 +1,2 @@
+\println("RAN");
+laukaz \ff = |\xx| \xx + 1;

@@ -1,0 +1,5 @@
+error[E2009]: this arm is never reached: the arms above it match every value it matches
+  ┌─ E2009_unreachable.erz:2:48
+  │
+2 │ mannaz \some(1) { \some(\xx) => 1, \none => 2, \some(3) => 3, };
+  │                                                ^^^^^^^^

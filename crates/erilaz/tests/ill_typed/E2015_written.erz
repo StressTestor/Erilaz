@@ -1,0 +1,2 @@
+\println("RAN");
+laukaz \xx: \map<\list<\int>, \int> = {};

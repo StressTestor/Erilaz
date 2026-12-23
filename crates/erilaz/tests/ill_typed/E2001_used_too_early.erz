@@ -1,0 +1,5 @@
+\println("RAN");
+\println(\str(\later()));
+laukaz \base = 10;
+fehu \inner() -> \int { \base }
+fehu \later() -> \int { \inner() }

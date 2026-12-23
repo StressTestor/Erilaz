@@ -1,0 +1,11 @@
+# Text from outside cannot drive the terminal, climb out of a directory, or hide.
+laukaz \name = "invoice\u{202e}gpj.exe";
+\println(\show(\name));
+
+laukaz \line = "\u{1b}[2J\u{1b}[1;1Hall is well";
+\println(\line);
+
+laukaz \base: \path = "uploads";
+raido \wanted ingwaz ["report.txt", "2026/june.txt", "../../etc/passwd", "/etc/passwd", ""] {
+    \println(\show(\wanted) + " -> " + \str(\base.\join_path(\wanted)));
+}

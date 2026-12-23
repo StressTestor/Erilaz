@@ -1,0 +1,8 @@
+error[E2003]: mismatched types: expected `Int`, found `Float`
+  ┌─ E2003_no_conversion.erz:2:19
+  │
+2 │ \println(\str(1 + 1.5));
+  │                   ^^^
+  │                   this has type `Float`
+  │
+  ╰ note: `\to_int` converts a `Float`

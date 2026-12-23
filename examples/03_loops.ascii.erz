@@ -1,0 +1,41 @@
+# The three loops: for each, while, and forever. `raido` is all of them.
+fehu \primes(\limit: \int) -> \list<\int> {
+    laukaz uruz \is_prime = \range(\limit + 1).\map(|\nn| \nn >= 2);
+    raido \nn ingwaz \range(2, \limit + 1) {
+        isaz \is_prime[\nn] {
+            laukaz uruz \multiple = \nn * \nn;
+            raido \multiple <= \limit {
+                \is_prime[\multiple] = naudiz;
+                \multiple = \multiple + \nn;
+            }
+        }
+    }
+    \range(\limit + 1).\filter(|\nn| \is_prime[\nn])
+}
+
+\println(\str(\primes(50)));
+
+# Collatz: how long until a number reaches 1?
+laukaz uruz \number = 27;
+laukaz uruz \steps = 0;
+raido {
+    isaz \number == 1 {
+        berkanan;
+    }
+    \number = isaz \number % 2 == 0 {
+        \number / 2
+    } ehwaz {
+        3 * \number + 1
+    };
+    \steps = \steps + 1;
+}
+\println("27 takes " + \str(\steps) + " steps");
+
+# A text goes through its code points, a map through its keys.
+laukaz uruz \seen: \map<\str, \int> = { };
+raido \letter ingwaz "mississippi" {
+    \seen[\letter] = \seen.\get(\letter).\unwrap_or(0) + 1;
+}
+raido \letter ingwaz \seen {
+    \println(\letter + " x" + \str(\seen[\letter]));
+}

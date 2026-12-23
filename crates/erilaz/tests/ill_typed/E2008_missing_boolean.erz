@@ -1,0 +1,2 @@
+\println("RAN");
+mannaz 1 == 2 { tiwaz => 1, };

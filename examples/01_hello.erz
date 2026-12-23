@@ -1,0 +1,3 @@
+# The smallest program. `erilaz fmt --ascii` shows how it is typed on a keyboard.
+ᛚ ᚾᚨᛗᛖ = "Midgard";
+ᛈᚱᛁᚾᛏᛚᚾ("Hello, " + ᚾᚨᛗᛖ + "!");

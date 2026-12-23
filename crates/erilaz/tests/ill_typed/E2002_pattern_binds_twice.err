@@ -1,0 +1,8 @@
+error[E2002]: the name `ᚦᚦ` (`\xx`) is declared twice
+  ┌─ E2002_pattern_binds_twice.erz:3:33
+  │
+3 │ mannaz \pair(1, 2) { \pair(\xx, \xx) => \println("same"), }
+  │                            ^^^  ^^^
+  │                            |    |
+  │                            |    declared again here
+  │                            first declared here

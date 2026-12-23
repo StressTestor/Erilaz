@@ -1,0 +1,7 @@
+"invoice\u{202e}gpj.exe"
+\u{1b}[2J\u{1b}[1;1Hall is well
+"report.txt" -> ᛟᚲ("uploads/report.txt")
+"2026/june.txt" -> ᛟᚲ("uploads/2026/june.txt")
+"../../etc/passwd" -> ᛖᚱᚱ("the name could lead out of the directory")
+"/etc/passwd" -> ᛖᚱᚱ("the name could lead out of the directory")
+"" -> ᛖᚱᚱ("a path cannot be empty")

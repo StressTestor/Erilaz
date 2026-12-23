@@ -1,0 +1,9 @@
+# A third way to write an integer: Younger Futhark digits after `0y`.
+# The mapping from 0 to F is this language's own convention, not history.
+# (There is no rune for `c`, so the color is spelled `\likhen`.)
+laukaz \likhen = 0yᛅᚱᛁᛁᚢᚠ;
+fehu \part(\number: \int, \shift: \int) -> \str {
+    \str(\bit_and(\shift_right(\number, \shift), 0yᛦᛦ))
+}
+\println("lichen is rgb(" + [\part(\likhen, 16), \part(\likhen, 8), \part(\likhen, 0)].\join(", ") + ")");
+\println(\str(\likhen == 0x948810));
