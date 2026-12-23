@@ -395,10 +395,12 @@ name is also its constructor.
   outer one.
 * A name must be declared before it is used, top to bottom. A `laukaz` binding is visible
   from its own declaration onward.
-* Functions are hoisted for calls: a function may call a function declared later in the
-  same file. The body of a function sees only the top-level `laukaz` bindings declared
-  above it.
-* Struct and enum declarations may refer to each other in any order.
+* Functions, structs and enums are hoisted: each may be used above its declaration, and
+  they may refer to each other in any order. The body of a function sees only the
+  top-level `laukaz` bindings declared above it.
+* A function may be named in a statement only when every binding it can come to use has a
+  value there, its own and those of the functions it calls. A call above such a binding
+  is E2001.
 * Within one file a name may be declared once in each namespace (E2002). A user
   declaration may shadow a built-in function name; it does so for the code below it.
   The built-in type names may not be redefined.
@@ -1003,7 +1005,8 @@ fixes `T` it is E2006. `\to_json(\x)` is the inverse.
 
 `Result`, `Bytes`, `Path`, `Sealed` and function types have no JSON form: `\to_json` or
 `\dekode` at such a type, or at a type that holds one, is E2014. Decoding is strict: a missing field, an unknown field, or a value of the wrong
-kind is an `\err` that names the field. Decoding stops with an error at depth
+kind is an `\err` that names the field. The name of a field or a variant in JSON is its
+ASCII form without the backslash: the field `\name` is the key `"name"`. Decoding stops with an error at depth
 `max_decode_depth`.
 
 ## 13. Privilege model
@@ -1093,16 +1096,17 @@ Every limit is an explicit Erilaz limit. Reaching one is a diagnostic, never a c
 | `max_source_bytes` | 67,108,864 | lexer | E0014 |
 | `max_nesting_depth` | 256 | parser: one level for every expression, pattern and type it descends into, and for every link of a chain of operators, calls, indexes or fields. Brackets and blocks count nothing by themselves | E1002 |
 | `max_type_depth` | 128 | checker: type arguments and struct fields | E2012 |
+| `max_type_parts` | 10,000 | checker: the parts of one type, counted as often as they stand in it | E2012 |
 | `max_match_work` | 1,000,000 | checker: exhaustiveness proof | E2016 |
 | `max_call_depth` | 1,000 | interpreter: nested calls | E3005 |
 | `max_eval_depth` | 10,000 | interpreter: nested evaluations, calls included | E3005 |
 | `max_string_bytes` | 67,108,864 | interpreter: strings, byte strings and rendered text | E3006 |
 | `max_list_len` | 4,000,000 | interpreter | E3006 |
 | `max_map_len` | 1,000,000 | interpreter | E3006 |
-| `max_decode_depth` | 256 | interpreter: `\dekode` | `\err` |
+| `max_decode_depth` | 256 | interpreter: `\dekode`; the depth of what `\to_json` makes | `\err`; E3006 |
 | `json_max_depth` | 128 | JSON parser | `\err` |
 | `json_max_bytes` | 16,777,216 | JSON parser | `\err` |
-| `json_max_nodes` | 1,000,000 | JSON parser | `\err` |
+| `json_max_nodes` | 1,000,000 | JSON parser; the values `\to_json` makes | `\err`; E3006 |
 | `host_stack_bytes` | 67,108,864 | driver: stack of the thread that runs the pipeline | none |
 | `fmt_max_width` | 100 | formatter | none |
 | `fmt_indent` | 4 | formatter | none |
@@ -1125,6 +1129,10 @@ of 20,000 elements or a block of 20,000 statements, is not limited by it.
 
 Measured so far, in a debug build: the parser at that limit, for each of those thirteen
 ways of recursing, fits in 6 MiB of stack and overflows 5 MiB.
+The interpreter at `max_eval_depth` and at `max_call_depth`, through nested operators,
+blocks, matches, closures and the built-ins that call back, fits in 6 MiB as well; its
+crate is built with `opt-level = 1` in a debug build for that. A test runs it on a quarter
+of `host_stack_bytes`.
 
 ## 15. Diagnostics and exit codes
 
@@ -1308,7 +1316,8 @@ directory; `target` and `.git` are skipped. Files are rewritten only when they c
 twin `NN_name.ascii.erz`, and the expected standard output in `NN_name.out`. A program
 that is expected to fail also has `NN_name.err` with the expected standard error and
 `NN_name.status` with its exit code. `examples/MANIFEST` lists the command line of each
-program that needs arguments, one per line: the file name, then its arguments.
+program that needs one, one per line: the file name, then its flags and its arguments.
+What begins with `--` is a flag of `erilaz` and stands before the file.
 
 ## 19. What v0 does not do
 

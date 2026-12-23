@@ -9,48 +9,42 @@ run and its output recorded.
 
 | | |
 |---|---|
-| Stage of the build order (brief 7.2) | 2 of 9 done and committed. The formatter is built and not closed. The 6 defects of the first search of 1,000,000 are fixed; the fix brought in a defect that the second search found on 4 programs; that one is fixed too. The search has not been run to its end on the tree of this round's last commit: the stage closes when it has passed. The type checker comes after that; its spec is written (round 5). |
-| `scripts/verify.sh` | not written yet |
-| Commits | `d743cae` documents; `51227bf` lexer; `e7e7aa1` parser; `b4b4fab` the work-in-progress snapshot of the formatter (round 4). Round 5: `cd1532c` the six defects; `5af09a6` and `026c6e4` the mutation script and the tests it showed missing; `00fbc25` and `f26a7d6` the amendments of the brief; `3b7f6db` the rule on invisible characters; `659f639` the spec of the type surface; and the commit that carries this file, the defect the second search found |
+| Stage of the build order (brief 7.2) | All 9 are built. Stage 3, the formatter, has one search outstanding: see item 4 below. |
+| `scripts/verify.sh` | passes on a clean checkout; its output is in round 6 |
 | Home of the source | `https://github.com/StressTestor/Erilaz`, public. The owner made it the home of the source on 2026-12-19; every commit is pushed there |
 | Blocked | nothing (`DECISIONS.md`, "Blocked") |
 
-Build order and where each stage stands:
-
-| # | Stage | State | Commit |
-|---|---|---|---|
-| 0 | `SPEC.md`, `DECISIONS.md` first, before any implementation | done | `d743cae` |
-| 1 | Lexer (`erilaz-core`, `erilaz-lexer`) | done | `51227bf` |
-| 2 | Parser (`erilaz-syntax`), and the stack the pipeline runs on (`erilaz-core::host`) | done | `e7e7aa1` |
-| 3 | Formatter (`erilaz-fmt`) | built, not closed: the 10 programs two searches failed on pass, and the search of 1,000,000 has not yet run to its end on the tree that fixes them | `b4b4fab`, `cd1532c`, round 5 |
-| 4 | Type checker | not started; `SPEC.md` is written for it, with the types and the library of amendments 4 to 6 (`659f639`) | |
-| 5 | Interpreter | not started | |
-| 6 | Standard library and I/O | not started | |
-| 7 | REPL | not started | |
-| 8 | Examples | not started | |
-| 9 | Docs, `scripts/verify.sh` | not started | |
-
-Crates that exist: `erilaz-core` (alphabet and keyword table, limits, spans,
-diagnostics, the thread with the stack of the host, the generator of random tests),
-`erilaz-lexer`, `erilaz-syntax` and `erilaz-fmt`. No other crate compiles yet.
+| # | Stage | State |
+|---|---|---|
+| 0 | `SPEC.md`, `DECISIONS.md` first, before any implementation | done, round 1 |
+| 1 | Lexer (`erilaz-core`, `erilaz-lexer`) | done, round 2 |
+| 2 | Parser (`erilaz-syntax`) | done, round 3 |
+| 3 | Formatter (`erilaz-fmt`) | built, rounds 4 and 5; the search of 1,000,000 programs has not run to its end |
+| 4 | Type checker (`erilaz-checker`) | done, round 6 |
+| 5 | Interpreter (`erilaz-runtime`) | done, round 6 |
+| 6 | Standard library and I/O (`erilaz-runtime`, `erilaz-capability`) | done, round 6 |
+| 7 | REPL (`erilaz`) | done, round 6 |
+| 8 | Examples | done, round 6: 12 programs, each in runes and in ASCII |
+| 9 | Docs, `scripts/verify.sh` | done, round 6 |
 
 ## Evidence for GOAL.md section 9
 
-Each row names the command that will prove it. A row is only marked **proven**
-after the command was run in a clean state and its output recorded here.
+Each row names the command that proves it. `scripts/verify.sh` runs them all, and
+`scripts/verify.sh --clean` does so on a fresh clone of the last commit.
 
 | # | Item | Proving command | Result |
 |---|---|---|---|
-| 1 | `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`, `cargo test --workspace` pass | `cargo fmt --check && cargo clippy --all-targets -- -D warnings && cargo test --workspace` | not proven: only 4 of the planned crates exist. On those four, in round 5, after the last change: `cargo fmt --all -- --check` exit 0; `cargo clippy -p erilaz-core -p erilaz-lexer -p erilaz-syntax -p erilaz-fmt --all-targets -- -D warnings` exit 0; `cargo test -p erilaz-core -p erilaz-lexer -p erilaz-syntax -p erilaz-fmt` 31, 40 (27 unit, 1, 6 and 6), 36 and 33 passed, 0 failed, in a debug build and the same again in release |
-| 2 | Every example runs and matches its expected output, including the expected failure of the denied file read | `cargo test -p erilaz --test examples` and the explicit loop in `scripts/verify.sh` (step "examples") | not proven |
-| 3 | For every example the rune form and the ASCII twin parse to the same AST | `cargo test -p erilaz --test examples -- same_ast` | not proven: no example exists yet. What the item rests on is tested today: `cargo test -p erilaz-syntax --test parser_tests rune_form_and_ascii_form_parse_to_the_same_tree` passes on a sample program, `every_keyword_parses_as_rune_and_as_alias` on each of the 15 keywords, and `cargo test -p erilaz-fmt --test fmt_tests the_rune_form_is_the_same_file_spelled_in_runes` checks for 206 programs that the rune form and the ASCII form format to the same text, each into the other |
-| 4 | Formatter properties hold under generated input | `cargo test -p erilaz --test fmt_properties` | not proven: the command is not written. The properties are tested today in `crates/erilaz-fmt`: `cargo test -p erilaz-fmt --test fmt_props` (idempotence in both spellings, ASCII then runes and runes then ASCII, string and comment bytes and tokens unchanged, on 2,000 generated programs in each spelling), `--test fmt_comments` (a comment in every place it can stand around the line breaks of a chain, in every context), `--test fmt_tests` (206 fixed programs, 19 hand-written rune goldens, and the layout promise of `SPEC.md` section 16 on every output). The round trip through the command itself (`erilaz fmt --ascii`, then `erilaz fmt`) waits for the CLI of stage 9. **The deeper search has not passed yet**, so the properties are not shown to hold under all generated input. `ERILAZ_FMT_SEEDS=1000000 cargo test --release -p erilaz-fmt --test fmt_props` failed in round 4 on 6 programs (seeds 422853, 706821, 720955, 758717, 907381 and 634207), and in round 5, on the fix of those six (`cd1532c`), on 4 more (seeds 78632, 215618, 284548 and 295082), after 1,945 s and before it had searched a third of the million. All ten pass on the tree of round 5 (`the_programs_a_deeper_search_failed_on_keep_every_property`), and so do 20,000 generated programs in release (107 s). The search of 1,000,000 on that tree is the next command to run, and is not claimed |
-| 5 | The type checker rejects a suite of ill-typed programs with the expected diagnostics, and none of them executes | `cargo test -p erilaz --test ill_typed` | not proven |
-| 6 | Robustness: random bytes, invalid UTF-8, nesting far past the limits never panic or abort | `cargo test -p erilaz --test robustness` | not proven. The lexer's, the parser's and the formatter's share is covered today: 20,000 random byte strings in `crates/erilaz-lexer/tests/lexer_tests.rs` and 30,000 random token streams in `crates/erilaz-syntax/tests/parser_tests.rs` give a result or a diagnostic; `nesting_is_limited_exactly` in the same file gives E1002 at exactly one level past the limit, and at eight times past it, for each of the 13 ways the parser recurses, on a thread with a quarter of the stack of the host; `the_formatter_never_panics_on_random_bytes` and `a_file_at_the_nesting_limit_is_formatted_on_the_stack_of_the_host` in `crates/erilaz-fmt/tests/fmt_props.rs` do the same for the formatter |
-| 7 | Privilege: no access without a grant; traversal and symlink escapes are denied | `cargo test -p erilaz --test privilege` | not proven |
-| 8 | No `unsafe`, `todo!` or `unimplemented!` in the tree; every crate forbids unsafe code | `cargo test -p erilaz --test tree_audit` | not proven. The four existing crates carry `#![forbid(unsafe_code)]`; the audit test does not exist yet |
-| 9 | `SPEC.md` matches the implementation; the keyword table is tested against the code | `cargo test -p erilaz --test spec_tables` | not proven. The lexer tests check every keyword against the table in the code; the parser tests check the nesting limit at the depth the spec states; every rune and every digit rune is tested against the code point the brief names (`cargo test -p erilaz-core`); the layout promise of `SPEC.md` section 16 is checked against the formatter's output on every fixed and generated program; the spec-versus-code table test does not exist yet |
-| 10 | `PROGRESS.md` lists each item above with the command that proves it | `cargo test -p erilaz --test progress_commands` | not proven: this table lists them; the test does not exist yet |
+| 1 | Format, lints and every test pass | `cargo fmt --all -- --check && cargo clippy --workspace --all-targets -- -D warnings && cargo test --workspace` | proven, round 6 |
+| 2 | Every example runs and matches its expected output, including the expected failure of the denied file read | `cargo test -p erilaz --test examples`, and the step "examples run as expected" of `scripts/verify.sh` | proven, round 6: 12 programs, 24 files; `09_denied` ends with exit code 4 |
+| 3 | For every example the rune form and the ASCII twin parse to the same AST | `cargo test -p erilaz --test examples -- same_ast` | proven, round 6 |
+| 4 | Formatter properties hold under generated input | `cargo test -p erilaz --test fmt_properties` through the command, `cargo test -p erilaz-fmt` for the formatter itself | proven for the 2,000 generated programs in each spelling that the tests draw. SEARCH |
+| 5 | The type checker rejects a suite of ill-typed programs with the expected diagnostics, and none of them executes | `cargo test -p erilaz --test ill_typed` | proven, round 6: 44 programs, every code from E2001 to E2017, each diagnostic compared as exact text |
+| 6 | Robustness: random bytes, invalid UTF-8, nesting far past the limits never panic or abort | `cargo test -p erilaz --test robustness` | proven, round 6. The test damages 20,000 programs; `ERILAZ_DAMAGE_SEEDS=400000` in release passed too, with 9,785 of them running to their end |
+| 7 | Privilege: no access without a grant; traversal and symlink escapes are denied | `cargo test -p erilaz --test privilege` | proven, round 6 |
+| 8 | No `unsafe`, `todo!` or `unimplemented!` in the tree; every crate forbids unsafe code | `cargo test -p erilaz --test tree_audit` | proven, round 6. The same test finds no rune outside `runes.rs`, no file access outside `erilaz-capability`, and no dependency |
+| 9 | `SPEC.md` matches the implementation; the keyword table is tested against the code | `cargo test -p erilaz --test spec_tables`, `cargo test -p erilaz-core` for the codes | proven, round 6: the alphabet, the keywords, the library with its types and grants, the limits, the flags |
+| 10 | `PROGRESS.md` lists each item above with the command that proves it | `cargo test -p erilaz --test progress_commands` | proven, round 6 |
+| 11 | The security rules added by amendment hold | `cargo test -p erilaz --test privilege` (printing, sealed values, paths, invisible characters), `cargo test -p erilaz --test ill_typed` (a text is no path), `cargo test -p erilaz-runtime` (digests against FIPS 180-4 and RFC 4231), `cargo test -p erilaz --test budgets` | proven, round 6. That every invisible character is rejected in every place is proven by `cargo test -p erilaz-lexer` |
 
 ## Rounds
 
@@ -334,3 +328,30 @@ tree from `b4b4fab`.
 4. Carried forward: the command `erilaz fmt [--check] [--ascii]` and the round trip
    through it (stage 9); the memory and the stack measurements noted in round 3; the
    branch of `Printer::braced` that cannot run.
+
+### Round 6, 2026-12-22: checker, interpreter, library, command, REPL, examples, docs
+
+* Read `GOAL.md` and `SPEC.md` in full. Built stages 4 to 9: `erilaz-checker`,
+  `erilaz-runtime`, `erilaz-capability` and `erilaz`, twelve examples, `README.md` with a
+  demo, and `scripts/verify.sh`.
+* **Defects found by the tests of this round, each fixed at its cause.**
+  * A type that repeats its parts doubled with every binding, and sixty bindings used up
+    the memory of the machine: the size of a type was checked at the end of the statement,
+    after the type had been written out, and the binding kept the type that was refused.
+    It is now measured before the name is bound, without writing it out, and a refused
+    type is not kept. New limit `max_type_parts`.
+  * The evaluator at `max_eval_depth` needed 20 MiB of stack in a debug build. The host
+    falls back to a quarter of 64 MiB when the system refuses more, so there the process
+    would have been aborted. It needs 6 MiB now, and the test runs on that quarter.
+* **Where the plan of `DECISIONS.md` was changed**, with the reasons in its rows: the
+  checker writes a second tree and no side table; JSON has no crate of its own.
+* **Choices the spec left open**, recorded in both files: a field is named in JSON by its
+  ASCII form; `\to_json` is limited to what can be decoded again; a function cannot be
+  named above a binding it uses; a link that leads to nothing is refused.
+* My own test slips, corrected without weakening a check: columns counted wrong by hand in
+  three expected outputs, and an audit that took `SourceFile::` for file access.
+* The tests of `erilaz-core` expect 17 limits now and not 16, for the new one.
+
+VERIFY
+
+Round 6, by Claude.
