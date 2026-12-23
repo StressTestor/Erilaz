@@ -6,3 +6,10 @@ members = ["crates/*"]
 version = "0.1.0"
 edition = "2024"
 rust-version = "1.97"
+
+# The evaluator recurses for every nested expression, and in a debug build without any
+# optimization its frames take five times the stack. The limits of SPEC.md section 14 are
+# tested against a quarter of the stack of the host, which this keeps within reach. Debug
+# assertions and overflow checks stay on.
+[profile.dev.package.erilaz-runtime]
+opt-level = 1

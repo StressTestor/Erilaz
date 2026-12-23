@@ -1,0 +1,13 @@
+[package]
+name = "erilaz-runtime"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+erilaz-core = { path = "../erilaz-core" }
+erilaz-checker = { path = "../erilaz-checker" }
+erilaz-capability = { path = "../erilaz-capability" }
+
+[dev-dependencies]
+erilaz-syntax = { path = "../erilaz-syntax" }
